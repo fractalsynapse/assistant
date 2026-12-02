@@ -1,3 +1,7 @@
+# Examples and context
+examples/
+context/
+
 # Local secrets, when used
 .env
 .env.*
