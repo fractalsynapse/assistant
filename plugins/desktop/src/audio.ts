@@ -4,7 +4,12 @@ import type { Readable, Writable } from 'node:stream';
 const samples = 960;
 const sampleSize = 2;
 const frameSize = samples * sampleSize;
-const pcm = ['--raw', '--rate', '48000', '--format', 's16', '--latency', '20ms'];
+const sampleRate = 48_000;
+const outputChannels = 2;
+const playbackDelayMs = 100;
+const leadInBytes = sampleRate * outputChannels * sampleSize * playbackDelayMs / 1000;
+const pcm = ['--raw', '--rate', String(sampleRate), '--format', 's16'];
+const speechHighPass = 1 / (1 + 2 * Math.PI * 300 / sampleRate);
 
 export interface AudioDevice {
   capture(receive: (frame: Buffer) => void, failure: (error: Error) => void): () => void;
@@ -12,8 +17,26 @@ export interface AudioDevice {
   interrupt(): void;
 }
 
+/** Ignore steady low-frequency noise when deciding to interrupt playback. */
+export class SpeechActivity {
+  #previous: number | undefined;
+  #filtered = 0;
+
+  detect(frame: Buffer): boolean {
+    let samplesAbove = 0;
+    for (let index = 0; index + 1 < frame.length; index += sampleSize) {
+      const value = frame.readInt16LE(index);
+      this.#filtered = speechHighPass * (this.#filtered + value - (this.#previous ?? value));
+      this.#previous = value;
+      if (Math.abs(this.#filtered) >= 900 && ++samplesAbove >= 8) return true;
+    }
+    return false;
+  }
+}
+
 export class PipeWireAudio implements AudioDevice {
   #playback: ChildProcessByStdio<Writable, null, null> | undefined;
+  #leadIn = Buffer.alloc(0);
   #blocked = false;
   #playbackUnavailable = false;
 
@@ -23,7 +46,7 @@ export class PipeWireAudio implements AudioDevice {
   ) {}
 
   capture(receive: (frame: Buffer) => void, failure: (error: Error) => void): () => void {
-    const process = spawn('pw-cat', ['--record', ...pcm, '--channels', '1', '-'], {
+    const process = spawn('pw-cat', ['--record', ...pcm, '--latency', '20ms', '--channels', '1', '-'], {
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     let pending: Buffer = Buffer.alloc(0);
@@ -54,8 +77,14 @@ export class PipeWireAudio implements AudioDevice {
 
   play(frame: Buffer): void {
     if (this.#playbackUnavailable || this.#blocked) return;
-    // Start only once the remote side sends audible data.
-    if (!this.#playback && !audible(frame, 40)) return;
+    if (!this.#playback) {
+      // Start with enough audible PCM to absorb short gaps between network packets.
+      if (!this.#leadIn.length && !audible(frame, 40)) return;
+      this.#leadIn = Buffer.concat([this.#leadIn, frame]);
+      if (this.#leadIn.length < leadInBytes) return;
+      frame = this.#leadIn;
+      this.#leadIn = Buffer.alloc(0);
+    }
     const playback = this.#playback ??= this.#openPlayback();
     if (!playback.stdin.write(frame)) {
       this.#blocked = true;
@@ -66,6 +95,7 @@ export class PipeWireAudio implements AudioDevice {
   interrupt(): void {
     const playback = this.#playback;
     this.#playback = undefined;
+    this.#leadIn = Buffer.alloc(0);
     this.#blocked = false;
     this.#playbackUnavailable = false;
     if (playback) this.playbackState(false);
@@ -74,7 +104,9 @@ export class PipeWireAudio implements AudioDevice {
   }
 
   #openPlayback() {
-    const child = spawn('pw-cat', ['--playback', ...pcm, '--channels', '2', '-'], {
+    const child = spawn('pw-cat', [
+      '--playback', ...pcm, '--latency', `${playbackDelayMs}ms`, '--channels', String(outputChannels), '-',
+    ], {
       stdio: ['pipe', 'ignore', 'ignore'],
     });
     const lost = () => {

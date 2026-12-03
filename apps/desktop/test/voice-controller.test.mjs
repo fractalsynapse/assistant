@@ -4,6 +4,14 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { ShortcutGate } from '../dist/plugins/desktop/src/shortcut.js';
 import { VoiceController } from '../dist/plugins/desktop/src/voice-controller.js';
 
+function pcmFrame(sample) {
+  const frame = Buffer.alloc(1920);
+  for (let index = 0; index < 960; index++) frame.writeInt16LE(Math.round(sample(index)), index * 2);
+  return frame;
+}
+
+const speechFrame = () => pcmFrame((index) => 6000 * Math.sin(2 * Math.PI * 900 * index / 48000));
+
 test('the shortcut gate deduplicates activations and releases capture when the session is lost', () => {
   const held = [];
   const gate = new ShortcutGate((state) => held.push(state));
@@ -39,7 +47,7 @@ test('an interrupted capture closes the microphone and never dispatches the part
     enabled: () => true, greeting: () => false, microphone() {}, failure: (error) => { throw error; },
   });
   controller.press();
-  controller.transcript('start a task to say ready', true);
+  controller.transcript('start a task to say ready', 'final');
   controller.release();
   controller.cancelCapture();
   await delay(800);
@@ -81,16 +89,74 @@ test('speech interrupts playback and a reply binds to the question heard at pres
   controller.taskChanged();
   assert.match(spoken[0], /Which color/);
   controller.press();
-  pcm(Buffer.from([0, 10, 0, 10, 0, 10, 0, 10, 0, 10, 0, 10, 0, 10, 0, 10]));
+  pcm(speechFrame());
   assert.equal(interrupts, 1);
   tasks.question = { ...question, token: 'replacement' };
-  controller.transcript('green', true);
+  controller.transcript('green', 'final');
   controller.release();
   assert.equal(stops, 1);
   await delay(850);
   assert.deepEqual(answers, [{ token: 'exact-question', answer: 'green' }]);
   assert.match(spoken[1], /no longer current/);
   assert.deepEqual(holds, [true, false]);
+  await controller.pause();
+});
+
+test('steady fan noise permits a greeting and speech still interrupts it', async () => {
+  let capture;
+  let lastFrame;
+  let interruptions = 0;
+  const spoken = [];
+  const controller = new VoiceController({ list: () => [] }, {
+    prepare: async () => {}, hold() {}, feed(frame) { lastFrame = frame; },
+    speak: async (text, current) => { if (current()) spoken.push(text); },
+    interrupt() { interruptions++; }, close: async () => {},
+  }, { capture(receive) { capture = receive; return () => {}; } }, {
+    enabled: () => true, greeting: () => true, microphone() {}, failure: (error) => { throw error; },
+  });
+  controller.press();
+  for (let frameNumber = 0; frameNumber < 18; frameNumber++) {
+    const frame = pcmFrame((index) => {
+      const time = (frameNumber * 960 + index) / 48000;
+      return 1350 * Math.sin(2 * Math.PI * 77 * time) + 600 * Math.sin(2 * Math.PI * 154 * time);
+    });
+    capture(frame);
+    assert.equal(lastFrame, frame);
+  }
+  await delay(400);
+  assert.deepEqual(spoken, ['How can I help?']);
+  assert.equal(interruptions, 0);
+  const speech = speechFrame();
+  capture(speech);
+  assert.equal(lastFrame, speech);
+  assert.equal(interruptions, 1);
+  await controller.pause();
+});
+
+test('an exact voice handoff dispatches user words once and a conflicting handoff cannot dispatch', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const commands = [];
+  const controller = new VoiceController({ list: () => [], start: (text) => commands.push(text) }, {
+    prepare: async () => {}, hold() {}, interrupt() {}, speak: async () => {}, close: async () => {},
+  }, { capture: () => () => {} }, {
+    enabled: () => true, greeting: () => false, microphone() {}, failure: (error) => { throw error; },
+  });
+  for (const [handoff, final, expected] of [
+    [undefined, undefined, []],
+    ['Start a task to say something else', undefined, []],
+    ['start a task to say ready!', undefined, ['say ready']],
+    ['Start a task to say ready', 'Start a task to say ready.', ['say ready', 'say ready.']],
+  ]) {
+    controller.press();
+    controller.transcript('Start a task', 'delta');
+    controller.transcript(' to say ready', 'delta');
+    controller.release();
+    if (handoff) controller.transcript(handoff, 'handoff');
+    if (final) controller.transcript(final, 'final');
+    await Promise.resolve();
+    context.mock.timers.tick(5501);
+    assert.deepEqual(commands, expected);
+  }
   await controller.pause();
 });
 
@@ -139,7 +205,7 @@ test('a spoken remote reply names its intent and retains the offered gate at sho
   await delay(0);
   assert.match(spoken[0], /Which region/);
   controller.press();
-  controller.transcript('answer west', true);
+  controller.transcript('answer west', 'final');
   controller.release();
   await delay(800);
   assert.deepEqual(answers, [['watch:one', 'west']]);
@@ -147,7 +213,7 @@ test('a spoken remote reply names its intent and retains the offered gate at sho
 
   controller.press();
   watches.reply = { ...reply, token: 'watch:replacement' };
-  controller.transcript('answer east', true);
+  controller.transcript('answer east', 'final');
   controller.release();
   await delay(800);
   assert.equal(answers.length, 1);
@@ -170,13 +236,13 @@ test('an explicit handoff opens the exact review captured at shortcut press', as
     async openReview(url) { opened.push(url); },
   }, watches);
   controller.press();
-  controller.transcript('open the review', true);
+  controller.transcript('open the review', 'final');
   watches.review = { token: 'review:new', source: 'ArcNexus' };
   controller.release();
   await delay(800);
   assert.deepEqual(opened, []);
   controller.press();
-  controller.transcript('open the review', true);
+  controller.transcript('open the review', 'final');
   controller.release();
   await delay(800);
   assert.deepEqual(opened, ['https://app.arc.example/architect/?project=blue&receipt=new']);

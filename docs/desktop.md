@@ -68,6 +68,24 @@ it, and release closes it. Change the binding in settings and verify that
 the former binding has stopped activating the assistant. Confirm the separate
 speaker path with the microphone closed. [XDG Global Shortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html)
 
+Use a short sample of steady fan-like noise before a spoken phrase in the
+greeting test. The greeting can start during the quiet part and must stop
+when the operator speaks over it. Filter low frequencies only for the local
+playback interruption check. Keep the captured PCM intact for transcription.
+
+Some App Server v3 turns emit user transcript fragments and a client
+handoff without a final transcript. Accept the handoff only when its text
+matches the user fragments from the current capture. Use the user words
+for routing and allow a subsequent final transcript to replace the fallback
+before dispatch. A conflicting handoff or an unfinished fragment alone
+must not start a task or reply to a request.
+
+Buffer the first 100 ms of audible output before starting PipeWire playback.
+Capture keeps its low latency. An interruption discards queued output and
+stops the speaker stream immediately. In the recorded playback diagnostic,
+the live packet stream had gaps up to 66 ms and the operator heard garbling.
+A fully buffered sample from the same voice sounded clear.
+
 ## Remote watch acceptance design
 
 The monitor stores connection, scope, and task identities independently of
@@ -342,3 +360,13 @@ All 45 tests passed, and the executable started in a network-disabled Debian
 reported the microphone Off for the tap, Listening during the next hold, and
 Off on release. The operator heard neither a greeting nor a reply. The spoken
 trial created no local task. The test process and capture stream were stopped.
+
+The direct F12 build has SHA-256
+`40694baee72a03fc21ff0128eb98f80116ab95ba3ea6e21f5c48705104daffab`.
+It passed the first-press gateway regression and started in offline Debian
+13. One generated F12 hold, with synthetic microphone audio and a sink
+counting playback bytes, completed a real managed Codex task. The physical
+devices stayed closed. A separate local input meter received the operator's
+speech from the PD200X and then closed on F12 release. With fans running,
+the quiet interval measured 1,015 RMS and speech raised the peak above
+9,000 on the signed 16-bit scale. The meter retained only sample statistics.

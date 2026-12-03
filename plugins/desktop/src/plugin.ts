@@ -70,7 +70,7 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
   const audio = new PipeWireAudio((error) => { current.voice = 'Unavailable'; report(error); }, (state) => { playing = state; });
   const voice = new RealtimeVoice(
     server, audio, () => settings.current,
-    (text, final) => controller?.transcript(text, final),
+    (text, kind) => controller?.transcript(text, kind),
     (state) => { current.voice = state; },
   );
   const voiceControl = new VoiceController(local, voice, audio, {
