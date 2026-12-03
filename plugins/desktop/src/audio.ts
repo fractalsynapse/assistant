@@ -1,10 +1,8 @@
 import { spawn, type ChildProcessByStdio } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
-
-const samples = 960;
-const sampleSize = 2;
-const frameSize = samples * sampleSize;
-const sampleRate = 48_000;
+import {
+  voiceFrameBytes as frameSize, voiceFrameMs, voiceSampleBytes as sampleSize, voiceSampleRate as sampleRate,
+} from './voice-input.js';
 const outputChannels = 2;
 const playbackDelayMs = 100;
 const outputBytesPerMs = sampleRate * outputChannels * sampleSize / 1000;
@@ -51,7 +49,7 @@ export class PipeWireAudio implements AudioDevice {
   ) {}
 
   capture(receive: (frame: Buffer) => void, failure: (error: Error) => void): () => void {
-    const process = spawn('pw-cat', ['--record', ...pcm, '--latency', '20ms', '--channels', '1', '-'], {
+    const process = spawn('pw-cat', ['--record', ...pcm, '--latency', String(voiceFrameMs) + 'ms', '--channels', '1', '-'], {
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     let pending: Buffer = Buffer.alloc(0);

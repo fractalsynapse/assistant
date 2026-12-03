@@ -2,11 +2,12 @@ import type { AppServer, AppServerMessage } from '@fractalsynapse/agent/codex';
 import { isRecord } from '../../codex/src/protocol.js';
 import type { AudioDevice } from './audio.js';
 import type { DesktopSettings } from './settings.js';
+import { VoiceInput } from './voice-input.js';
 import { VoicePeer } from './webrtc.js';
 
 export interface VoiceLink {
   prepare(): Promise<void>;
-  hold(held: boolean): void;
+  hold(held: boolean): Promise<void> | void;
   feed(frame: Buffer): void;
   speak(text: string, current?: () => boolean): Promise<void>;
   interrupt(): void;
@@ -23,6 +24,7 @@ export class RealtimeVoice implements VoiceLink {
   #threadId: string | undefined;
   #idle: ReturnType<typeof setTimeout> | undefined;
   #held = false;
+  readonly #input = new VoiceInput();
   #failure: Error | undefined;
   readonly #unsubscribe: () => void;
 
@@ -49,14 +51,15 @@ export class RealtimeVoice implements VoiceLink {
     }
   }
 
-  hold(held: boolean): void {
+  hold(held: boolean): Promise<void> | void {
     this.#held = held;
-    if (held) this.#peer?.startCapture();
     this.#touch();
+    if (held) this.#input.reset();
+    else return this.#input.drain();
   }
 
   feed(frame: Buffer): void {
-    if (this.#held) this.#peer?.feed(frame);
+    if (this.#held) this.#input.feed(frame);
   }
 
   async speak(text: string, current: () => boolean = () => true): Promise<void> {
@@ -76,6 +79,8 @@ export class RealtimeVoice implements VoiceLink {
 
   async close(): Promise<void> {
     if (this.#closing) return this.#closing;
+    this.#held = false;
+    this.#input.discard();
     const closing = this.#close();
     this.#closing = closing;
     try {
@@ -97,7 +102,8 @@ export class RealtimeVoice implements VoiceLink {
     const signal = AbortSignal.any([this.server.signal, start.signal, AbortSignal.timeout(18000)]);
     this.state('Connecting');
     try {
-      const peer = new VoicePeer(this.audio, () => { void this.close().catch(() => this.state('Unavailable')); });
+      const failed = () => { void this.close().catch(() => this.state('Unavailable')); };
+      const peer = new VoicePeer(this.audio, failed, this.#input);
       this.#peer = peer;
       const offer = await peer.offer(signal);
       const opened = await this.server.request('thread/start', {
@@ -134,7 +140,7 @@ export class RealtimeVoice implements VoiceLink {
   }
 
   #observe({ method, params }: AppServerMessage) {
-    if (!this.#threadId || !isRecord(params) || params.threadId !== this.#threadId) return;
+    if (this.#closing || !this.#threadId || !isRecord(params) || params.threadId !== this.#threadId) return;
     if (method === 'thread/realtime/error') {
       this.#failure = voiceFailure(params.message);
       this.#start?.abort(this.#failure);

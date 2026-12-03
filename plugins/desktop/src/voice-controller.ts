@@ -3,8 +3,9 @@ import type { WatchNotice, WatchReplyResult, WatchStatus } from '../../watch/src
 import type { LocalQuestion } from './input-request.js';
 import type { VoiceLink, VoiceTranscriptKind } from './realtime-voice.js';
 import type { LocalTask } from './task-store.js';
+import { voiceFrameMs } from './voice-input.js';
 
-const speechLeadFrames = 12; // 240 ms of 20 ms microphone frames.
+const speechLeadFrames = 240 / voiceFrameMs;
 
 interface VoiceTasks {
   readonly question: LocalQuestion | undefined;
@@ -41,6 +42,7 @@ interface Utterance {
   leadIn: Buffer[];
   released: boolean;
   ready: boolean;
+  drained: boolean;
   stopCapture?: () => void;
   finish?: ReturnType<typeof setTimeout>;
 }
@@ -70,12 +72,18 @@ export class VoiceController {
     const input: Utterance = {
       token: this.#questionToken(), reviewToken: this.watches?.review?.token,
       parts: [], partial: '', handoff: undefined,
-      spoken: false, activity: new SpeechActivity(), leadIn: [], released: false, ready: false,
+      spoken: false, activity: new SpeechActivity(), leadIn: [], released: false, ready: false, drained: false,
     };
     this.#input = input;
     this.voice.hold(true);
     this.state.microphone('Connecting');
-    input.stopCapture = this.audio.capture((frame) => this.#capture(input, frame), (error) => this.#failed(input, error));
+    input.stopCapture = this.audio.capture((frame) => {
+      try {
+        this.#capture(input, frame);
+      } catch (error) {
+        this.#failed(input, error);
+      }
+    }, (error) => this.#failed(input, error));
     const connecting = this.voice.prepare();
     void connecting.then(() => {
       if (this.#input !== input) return;
@@ -91,8 +99,14 @@ export class VoiceController {
     input.released = true;
     input.stopCapture?.();
     this.state.microphone('Off');
-    this.voice.hold(false);
-    if (input.ready) this.#schedule(input);
+    const pending = this.voice.hold(false);
+    const drained = () => {
+      if (this.#input !== input) return;
+      input.drained = true;
+      this.#schedule(input);
+    };
+    if (pending) void pending.then(drained, (error: unknown) => this.#failed(input, error));
+    else drained();
   }
 
   cancelCapture(): void {
@@ -100,6 +114,7 @@ export class VoiceController {
     if (!input) return;
     this.#clear(input);
     this.voice.interrupt();
+    void this.voice.close().catch((error) => this.#error(error));
   }
 
   transcript(text: string, kind: VoiceTranscriptKind): void {
@@ -109,7 +124,7 @@ export class VoiceController {
       if (input.handoff) input.parts.push(input.handoff);
       input.handoff = undefined;
       input.partial += text;
-      if (input.released && input.ready && input.partial.trim()) this.#schedule(input);
+      if (input.partial.trim()) this.#schedule(input);
       return;
     }
     const words = text.trim();
@@ -123,7 +138,7 @@ export class VoiceController {
       input.parts.push(words);
     }
     input.partial = '';
-    if (input.released) this.#schedule(input);
+    this.#schedule(input);
   }
 
   taskChanged(task?: LocalTask): void {
@@ -155,6 +170,7 @@ export class VoiceController {
   }
 
   #schedule(input: Utterance): void {
+    if (!input.released || !input.ready || !input.drained) return;
     clearTimeout(input.finish);
     const complete = !input.partial.trim() && (input.parts.length || input.handoff);
     input.finish = setTimeout(() => {
@@ -180,10 +196,7 @@ export class VoiceController {
   #clear(input: Utterance): void {
     this.#input = undefined;
     clearTimeout(input.finish);
-    if (!input.released) {
-      input.stopCapture?.();
-      this.voice.hold(false);
-    }
+    if (!input.released) input.stopCapture?.();
     this.state.microphone('Off');
   }
 
@@ -344,7 +357,9 @@ export class VoiceController {
   }
 
   #failed(input: Utterance, error: unknown): void {
-    if (this.#input === input) this.#clear(input);
+    if (this.#input !== input) return;
+    this.#clear(input);
+    void this.voice.close().catch((error) => this.#error(error));
     this.#error(error);
   }
 

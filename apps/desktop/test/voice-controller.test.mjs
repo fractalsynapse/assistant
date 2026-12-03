@@ -42,7 +42,7 @@ test('an interrupted capture closes the microphone and never dispatches the part
   const commands = [];
   let captureClosed = false;
   const controller = new VoiceController({ list: () => [], start: (text) => commands.push(text) }, {
-    prepare: async () => {}, hold() {}, interrupt() {},
+    prepare: async () => {}, hold() {}, interrupt() {}, close: async () => {},
   }, { capture: () => () => { captureClosed = true; } }, {
     enabled: () => true, microphone() {}, failure: (error) => { throw error; },
   });
@@ -215,6 +215,46 @@ for (const prefix of ['', 'Start a task to say ready']) {
     assert.equal(closes, 1);
   });
 }
+
+test('releasing capture waits for queued audio and an interrupted wait never dispatches it', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const commands = [];
+  let capturing = false;
+  let drain = Promise.withResolvers();
+  let closed = 0;
+  const controller = new VoiceController({ start: (text) => commands.push(text) }, {
+    prepare: async () => {},
+    hold(held) { if (!held) return drain.promise; },
+    speak: async () => {}, interrupt() {},
+    async close() { closed++; },
+  }, {
+    capture() { capturing = true; return () => { capturing = false; }; },
+  }, { enabled: () => true, microphone() {}, failure: (error) => { throw error; } });
+
+  controller.press();
+  controller.release();
+  assert.equal(capturing, false);
+  await Promise.resolve();
+  controller.transcript('Start a task to say ready', 'final');
+  context.mock.timers.tick(6000);
+  assert.deepEqual(commands, []);
+  drain.resolve();
+  await Promise.resolve();
+  context.mock.timers.tick(750);
+  assert.deepEqual(commands, ['say ready']);
+
+  drain = Promise.withResolvers();
+  controller.press();
+  controller.release();
+  controller.transcript('Start a task to say done', 'final');
+  controller.cancelCapture();
+  assert.equal(capturing, false);
+  assert.equal(closed, 1);
+  drain.resolve();
+  await Promise.resolve();
+  context.mock.timers.tick(6000);
+  assert.deepEqual(commands, ['say ready']);
+});
 
 test('a remote action is announced once with capture closed', async () => {
   let notice;
