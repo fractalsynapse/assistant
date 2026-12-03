@@ -26,6 +26,24 @@ versioned batch on Node.js 22.13.0 and 24.23.0. The
 source revision, tarball checksum, and registry integrity.
 [npm package](https://www.npmjs.com/package/@fractalsynapse/agent/v/0.1.0)
 
+## Worker image 0.1.2
+
+Use this image for the bundled direct-tool profile. Selecting `lookup`
+with the embedded Codex automatically uses the pinned catalog. Use the
+[worker runbook](worker.md#configure-a-worker-that-uses-lookup) for profile
+setup and launch overrides.
+
+```text
+ghcr.io/fractalsynapse/assistant-worker:0.1.2@sha256:b56e12092b0fe2a866fef3dcba592978fd178d19cb5faaf2320e1dfcf6eac258
+```
+
+GitHub Actions verified the pulled digest through Compose. An independent
+pull stopped an active managed lookup, resumed the same run, and retained
+one scoped receipt. The concurrent two-account managed qualification
+remains open.
+[Worker 0.1.2](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.2)
+[Release and managed recovery evidence](foundation-evidence.md#worker-012-release)
+
 ## Worker image 0.1.1
 
 Worker 0.1.1 is published in GitHub Container Registry. It includes the

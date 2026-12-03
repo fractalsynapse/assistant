@@ -469,3 +469,28 @@ one scoped result. A separate pass-through trace of the same image
 confirmed automatic catalog selection, an admitted lookup of the batch
 record, and denial of an existing record outside the batch. Both managed
 runs used the same authorized test account.
+
+
+### Worker 0.1.2 release
+
+GitHub merged the bundled catalog change as
+`761f7a38cccc608b06854e040807af9cd24905ab`. The release workflow
+published `worker-v0.1.2` and ran the offline probe and two isolated
+Compose profiles against the pulled registry digest `sha256:b56e12092b0fe2a866fef3dcba592978fd178d19cb5faaf2320e1dfcf6eac258`.
+The image includes the pinned catalog with SHA-256
+`2bd71e4856ee5c5170c995be2134c5d485729c1e86e6bae9e8f5adfa9bacd455`.
+
+An independent local pull verified the source and version labels. On
+Docker Compose 5.6.0, a managed profile selected `lookup` and used the
+embedded executable and its default arguments. The worker's only
+service mount was its named data volume. While the run was active,
+SIGTERM exited cleanly and left the same run queued with no receipt.
+Restarting on that volume completed the scoped lookup and committed one
+receipt for the original run. The final stop exited cleanly and the
+fixture removed the project and volume.
+
+This release used one managed account. The local trace above verifies the
+batch restriction. The published image passed scripted isolation and
+recovery, and a second managed identity remains unverified.
+[GitHub release](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.2)
+[Passing release run](https://github.com/fractalsynapse/assistant/actions/runs/47231399194)
