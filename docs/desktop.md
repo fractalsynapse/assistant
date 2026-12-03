@@ -495,10 +495,32 @@ enter the voice-session start request.
 The packaged app uses the system's PipeWire tools and the XDG Global
 Shortcuts portal through the host's `gjs` runtime. Set the push-to-talk
 shortcut in settings if you want to change F12.
-Hold it, speak, and release it. For example, say “Start a task to summarize
-the files in this directory,” or “What is running?” When a task asks for
-input, the next hold targets the request that was current at press time.
+Hold it, speak, and release it. Ask a question or give Codex an instruction
+directly, such as “What is the capital of New York?” or “Summarize the files
+in this directory.” Say “What is running?” for the current task list. When
+a task asks for input, the next hold targets the request that was current
+at press time. Say “Start a task” before an independent request when an
+input prompt is pending. An explicit answer without a captured request
+prompts the user to wait for a question.
 Pause in settings to close the microphone gate and voice session.
+
+#### Direct spoken requests
+
+In the physical test, the question “What is the capital of New York?”
+triggered command help. A gateway regression reproduced the response path.
+The current controller sends the transcript directly to the local Codex
+task runner when it has no captured question to answer. The regression
+also verifies that an explicit answer without a captured question stays out
+of the task runner.
+
+Staged executable
+`eac512cd3f225333d7094e2a6dd6a05a9a255c10988b77b4b532252c039bd66a`
+accepted generated speech without a command prefix, ran one managed Codex
+task, and returned `Albany` in a private PipeWire run. Capture was off
+during playback. The operator then asked the same question on the staged
+executable using physical F12 and confirmed that the reply said “Albany”
+clearly through the headphones. Each ordinary request uses its own task
+context.
 
 ### Add an MCP service
 
@@ -838,6 +860,39 @@ accepted response, and the adapter confirmed the exact reply in the report
 history without sending a second write.
 
 ### Managed sign-in on the Linux executable
+
+#### Fresh sign-in and physical F12 on the staged executable
+
+On December 3, 2026, the operator used the staged Linux executable
+`8fa5110ac749af302ecfc0dbca1c46c61e167d7b63df9e26043c4035ab71c28a`
+on Ubuntu with a fresh private Codex profile. The operator opened the
+loopback settings link in the system browser, completed ChatGPT sign-in,
+and closed the settings tab. The gateway changed from Signed out to Signed
+in and the new profile stored a private credential. The embedded App Server
+was the only extracted companion and matched the pinned checksum.
+
+The physical F12 tap opened and closed capture. Holding F12 immediately
+afterward reopened it and sent one spoken task, which returned `ready`.
+A single F12 hold also started a task and release closed capture. The
+active default source was the PD200X microphone. The active default output
+was the SXFI headphone device. Playback was initially inaudible with the
+headphones off. With the headphones on, the operator heard the full reply
+clearly and confirmed that the OS microphone indicator went out on release.
+
+A spoken task used native shell execution to read `verification-marker.txt`
+and returned its exact value. While the status showed Speaking, another
+physical hold stopped playback in the controller while capture stayed
+active. Release then closed capture. In a further run the operator started
+the workspace report and a task to say `done`, heard both responses, and
+reported that `done` finished first. The final playback interruption was
+observed through application state. Mid-sentence playback cutoff still
+needs a listening check.
+
+A private stdio check reused the same extracted companion without the
+managed profile. It read a marker and denied a write in a disposable
+workspace under the desktop's read-only sandbox policy.
+
+#### Earlier managed sign-in candidates
 
 The sign-in follow-up build has SHA-256
 `13f1b8d505f1a225bb86dca079e39a57061d0e5bd234dd00290e0a604f57b1be`.

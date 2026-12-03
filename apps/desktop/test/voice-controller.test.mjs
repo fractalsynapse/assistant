@@ -389,6 +389,29 @@ test('a failed speech submission keeps a local outcome for the next trigger', as
   assert.deepEqual(spoken, ['Task Work finished.']);
 });
 
+test('an ordinary spoken question starts a local task without a command prefix', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const commands = [];
+  const spoken = [];
+  const controller = new VoiceController({ list: () => [], start: (text) => commands.push(text) }, {
+    prepare: async () => {}, hold() {}, speak: async (text) => { spoken.push(text); },
+  }, { capture: () => () => {} }, {
+    enabled: () => true, microphone() {}, failure: (error) => { throw error; },
+  });
+  const talk = async (words) => {
+    controller.press();
+    controller.transcript(words, 'final');
+    controller.release();
+    await Promise.resolve();
+    context.mock.timers.tick(750);
+  };
+  await talk('What is the capital of New York?');
+  assert.deepEqual(commands, ['What is the capital of New York?']);
+  await talk('Answer green.');
+  assert.equal(commands.length, 1);
+  assert.deepEqual(spoken, ['There is no current question to answer.']);
+});
+
 test('a spoken remote reply names its intent and retains the offered gate at shortcut press', async () => {
   const spoken = [];
   const answers = [];
