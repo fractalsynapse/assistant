@@ -224,7 +224,9 @@ are separate release increments.
   failures, and completion. Summarize ordinary progress on request. Stop
   polling a completed item. Routine reconciliation opens no voice session.
 - **Route input.** Speak one pending question at a time, naming its source.
-  Bind the utterance to the selected task and request when capture begins.
+  Bind the utterance to the selected task, request, and the announced
+  question wording when capture begins. A wording change on the same gate
+  expires that offer and makes the updated question eligible to speak.
   Validate against the latest remote state before submitting. A hold pauses
   its own workflow or turn. Other workflows and the voice interface stay
   available. Account and permission checks belong to the connector and host.

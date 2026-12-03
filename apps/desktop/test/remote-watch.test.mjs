@@ -310,8 +310,13 @@ test('ordinary replies revalidate the exact gate and survive an ambiguous respon
   monitor.add(arc);
   await monitor.resume();
   const old = monitor.reply.token;
-  state = gate('review', 'review');
+  state = { ...state, request: { ...state.request, text: 'Which backup region?' } };
+  await monitor.reconcile();
+  const edited = monitor.reply.token;
+  assert.notEqual(edited, old);
   assert.equal(await monitor.answer(old, 'green'), 'stale');
+  state = gate('review', 'review');
+  assert.equal(await monitor.answer(edited, 'green'), 'stale');
   assert.equal(monitor.reply, undefined);
   assert.deepEqual(writes, []);
 

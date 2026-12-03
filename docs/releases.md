@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`d16d26705566ec5ec1d9c9bf132f1df1128bc9abc50521210c40d140df865c67`.
+`becb029ee466be94afa2c9220d02a1240da263c201df812d5540ab9ca05a99c4`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -55,7 +55,9 @@ local read-only tasks and uses bearer tokens for configured MCP services.
 See [desktop setup and permissions](desktop.md#build-and-start-the-local-candidate),
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
-The current candidate passed the clean launch, browser settings, and
+The current candidate passed the
+[same-gate question edit rehearsal](desktop.md#edited-question-during-a-voice-hold).
+The previous candidate passed the clean launch, browser settings, and
 [focused shortcut checks](desktop.md#settings-and-focused-shortcut-acceptance)
 and repeated the [combined partner simulation](desktop.md#rehearsal-after-local-desktop-acceptance).
 The preceding candidate passed

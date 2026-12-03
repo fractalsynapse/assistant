@@ -370,9 +370,17 @@ delivery unconfirmed and suppress automatic or duplicate submissions of the
 same gate across restart. The native UI remains available for follow-up.
 
 Exercise a replacement gate, a structured review, a successful queued
-reply, and a dropped response after the server queues the work. Verify the
-same utterance never targets a different request and one watch stays
-responsive while another is waiting for a response.
+reply, and a dropped response after the server queues the work. During a
+spoken reply, refresh the same gate with changed question wording. Verify
+that the held reply sends no write, the assistant announces the updated
+question, and a new hold can answer it. Bind the offer and its announcement
+to a digest of the prompt. Keep the platform gate ID for the write and
+receipt journal. Verify that one watch stays responsive while another is
+waiting for a response.
+
+An existing profile may hear an unanswered question once when upgrading
+from acknowledgments keyed only by gate ID. Completed outcomes and the
+reply journal retain their existing identities.
 
 For a guarded Platfolio reply, the follow-up read can prove acceptance
 even if the report has already closed. Match the original request and
@@ -866,6 +874,29 @@ launcher. The managed task made one authorized MCP guide lookup and
 reported its result. Both exact watch IDs and statuses recovered after
 restart with the microphone gate closed. The run used the same packaged
 bytes and only simulated partner identities.
+
+#### Edited question during a voice hold
+
+The combined gateway regression edited the ArcNexus question while the
+voice controller held an answer. The earlier controller sent that answer
+because the fixture retained the gate ID. The revised controller rejected
+the held answer, announced the updated wording, and accepted a new hold.
+
+On December 3, 2026, staged executable
+`becb029ee466be94afa2c9220d02a1240da263c201df812d5540ab9ca05a99c4`
+repeated that sequence with the embedded managed ChatGPT transport, a
+simulated F12 shortcut, generated speech, isolated Secret Service, and an
+ArcNexus operator fixture. The fixture returned the edit during capture.
+Release produced no write. The revised announcement was acknowledged with
+capture closed. A separate hold delivered one answer to the same gate.
+
+The first combined run then timed out on the Platfolio reply after using
+speaker activity as the signal to begin that hold. A follow-up waited for
+acknowledgment of the specific Platfolio question before pressing F12.
+The run recovered the guarded reply after a lost response, opened the
+exact native review URL in the fixture, completed one authenticated MCP
+lookup, and restored both watches. It recorded one accepted write per
+platform, including the new answer to the edited ArcNexus question.
 
 ### Packaged polling and terminal watches
 
