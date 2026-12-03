@@ -53,6 +53,12 @@ for Ctrl+Alt+Space. F9 delivered both activation and release in the same
 desktop session. Set a function key in the configuration page when the
 default chord cannot complete its release check.
 
+Holding Escape while pressing and releasing F1 produced both F1 events in
+a focused GTK 4 diagnostic window on GNOME 50.1. A keyboard-only request
+for the same combination returned zero registered shortcuts from the
+Global Shortcuts portal. Its trigger format accepts one key with optional
+standard modifiers. [XDG shortcut format](https://specifications.freedesktop.org/shortcuts/latest/)
+
 Exercise the shortcut with another application focused. Verify that ordinary
 typing and mouse interaction leave the microphone closed, activation opens
 it, and release closes it. Change the binding in settings and verify that
