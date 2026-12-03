@@ -36,6 +36,71 @@ test('speaker playback prebuffers and interruption discards its queued frames', 
   assert.equal(stdout, '0\n0\n1\n');
 });
 
+test('speaker preserves short bursts under backpressure and clears the bounded queue on interruption', async () => {
+  const audio = new URL('../dist/plugins/desktop/src/audio.js', import.meta.url).href;
+  const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '--eval', `
+    import childProcess from 'node:child_process';
+    import { EventEmitter } from 'node:events';
+    import { syncBuiltinESMExports } from 'node:module';
+    import { Writable } from 'node:stream';
+    import { setImmediate as tick } from 'node:timers/promises';
+
+    const children = [];
+    childProcess.spawn = () => {
+      const playback = new EventEmitter();
+      playback.frames = [];
+      playback.stdin = new Writable({
+        highWaterMark: 1,
+        write(buffer, _encoding, done) {
+          playback.frames.push(...Array.from({ length: buffer.length / 3840 }, (_, i) => buffer[i * 3840]));
+          playback.resume = done;
+        },
+      });
+      playback.kill = () => {};
+      children.push(playback);
+      queueMicrotask(() => playback.emit('spawn'));
+      return playback;
+    };
+    syncBuiltinESMExports();
+    const { PipeWireAudio } = await import(${JSON.stringify(audio)});
+    const speaker = new PipeWireAudio((error) => { throw error; });
+    const feed = (first, last) => {
+      for (let value = first; value <= last; value++) speaker.play(Buffer.alloc(3840, value));
+    };
+    const drain = async (playback) => {
+      while (playback.resume) {
+        const write = playback.resume;
+        playback.resume = undefined;
+        write();
+        await tick();
+      }
+    };
+
+    try {
+      feed(1, 8);
+      await drain(children[0]);
+      console.log(children[0].frames.join(','));
+      feed(9, 38);
+      await drain(children[0]);
+      console.log(children[0].frames.slice(8).join(','));
+      feed(39, 45);
+      speaker.interrupt();
+      await drain(children[0]);
+      feed(46, 50);
+      await drain(children[1]);
+      console.log(children[1].frames.join(','));
+    } finally {
+      speaker.interrupt();
+    }
+  `], { timeout: 3000 });
+  assert.equal(stdout, [
+    '1,2,3,4,5,6,7,8',
+    [9, ...Array.from({ length: 25 }, (_, index) => index + 14)].join(','),
+    '46,47,48,49,50',
+    '',
+  ].join('\n'));
+});
+
 test('a second announcement preserves playback until speech interrupts it', async () => {
   let stops = 0;
   const peer = new VoicePeer({ interrupt() { stops++; } }, (error) => { throw error; });
