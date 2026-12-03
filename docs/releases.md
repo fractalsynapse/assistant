@@ -61,6 +61,8 @@ ArcNexus. See [start an ArcNexus watch by voice](desktop.md#start-an-arcnexus-wa
 A managed task on this staged executable also verified reads and kernel
 write denial under the desktop sandbox. See the
 [staged sandbox check](desktop.md#staged-candidate-sandbox-check).
+The [MCP authorization checks](desktop.md#staged-candidate-mcp-authorization-checks)
+verified denial after discovery and recovery when the fixture restored access.
 The settings candidate restored a linked watch through the
 [operator service form](desktop.md#configured-operator-services).
 The [startup capture candidate](desktop.md#capture-during-connection-startup)

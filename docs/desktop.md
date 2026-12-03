@@ -901,3 +901,24 @@ It passed the offline verifier and exercised the same lookup with the host's
 keyring through GJS. An isolated compatibility check read an entry written
 by `secret-tool`, then stored and removed an entry through GJS. This preserves
 existing credentials and uses the host keyring directly.
+
+#### Staged candidate MCP authorization checks
+
+On December 3, 2026, the Linux executable with SHA-256
+`8b4ed18fecd36833480715244695e42de00242bb9f7153760f6f940e65755f5e`
+ran with managed ChatGPT, simulated audio, isolated Secret Service, and
+loopback MCP endpoints. The settings request with an empty token was
+rejected before any MCP traffic. A registered invalid token received
+HTTP 401 during initialization and made no tool call.
+
+The fixture first advertised an allowed read-only tool. The desktop
+refreshed its catalog for the invocation, then the server denied the
+call with HTTP 403 under its current policy. The completed task reported
+the lookup unavailable. An unrelated local task completed while the
+restriction remained in place. Restoring the policy allowed a fresh task
+to read the exact fixture result with the same service and token. The
+fixture included its token in the response and the persisted task result
+contained no credential. Both service entries survived restart without
+exposing tokens through settings. The capture gate stayed closed between
+holds. These checks exercised the packaged settings and execution paths
+with simulated services and a reused managed sign-in.
