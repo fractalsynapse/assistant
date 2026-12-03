@@ -10,6 +10,7 @@ COPY packages/agent/src packages/agent/src
 COPY apps/worker/src apps/worker/src
 COPY plugins plugins
 RUN npm run build --workspace @fractalsynapse/agent --workspace @assistant/worker && npm prune --workspace @fractalsynapse/agent --workspace @assistant/worker --omit=dev --ignore-scripts --no-audit --no-fund
+RUN apt-get update && apt-get install --yes --no-install-recommends ca-certificates
 
 FROM build AS upstream
 ADD --checksum=sha256:628681dd3826a32705e4ccbc79523a2f356e598f88b3080e1144fcb779c2db9f https://github.com/openai/codex/releases/download/rust-v0.171.0-alpha.13/codex-app-server-x86_64-unknown-linux-musl.tar.gz /tmp/codex.tar.gz
@@ -19,6 +20,7 @@ ADD --checksum=sha256:9d71575ecfd9a843fc1677b0efb08053c6ba9fd686a0de1a6f5382fd3c
 
 FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 WORKDIR /opt/assistant
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /opt/assistant/node_modules node_modules
 COPY --from=build /opt/assistant/packages/agent/package.json packages/agent/package.json
 COPY --from=build /opt/assistant/packages/agent/dist packages/agent/dist
