@@ -11,6 +11,7 @@ import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
 import { VoiceController } from '../dist/plugins/desktop/src/voice-controller.js';
 
 const receipt = '719893e0-90f6-4d69-af00-04281832eba9';
+const siblingReceipt = '42ad93e0-90f6-4d69-af00-04281832eba9';
 const report = '719893e0-90f6-4d69-af00-04281832eba8';
 const question = '719893e0-90f6-4d69-af00-04281832eba7';
 const site = 'https://spoke.example';
@@ -21,6 +22,7 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   const secrets = new Map();
   const arcGate = { id: 'operator-question', question: 'Which region?' };
   let arc = { id: receipt, request: { command: 'task_run' }, state: 'waiting', gate: arcGate };
+  let sibling;
   let plat = { id: report, site, status: 'received', history: [] };
   let droppedRead = false;
   let reportReads = 0;
@@ -51,6 +53,9 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
         if (req.params.name === 'current_workflow') {
           assert.deepEqual(req.params.arguments, {});
           return send({ content: [], structuredContent: { canSubmit: true, receipt: arc } });
+        }
+        if (req.params.name === 'read_workflow' && req.params.arguments.id === siblingReceipt) {
+          return send({ content: [], structuredContent: sibling });
         }
         assert.equal(req.params.arguments.id, receipt);
         if (req.params.name === 'answer_workflow') {
@@ -194,7 +199,20 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   ]);
   assert.notEqual(watch.review.token, originalReview);
   await talk('open the review');
-  assert.deepEqual(opened, ['https://app.example/plan/?project=demo&receipt=' + receipt]);
+  const firstLink = 'https://app.example/plan/?project=demo&receipt=' + receipt;
+  assert.deepEqual(opened, [firstLink]);
+  const firstToken = watch.review.token;
+
+  sibling = { ...arc, id: siblingReceipt };
+  await post('/api/watches', { connection: operator.id, task: siblingReceipt });
+  await delay(0);
+  assert.match(spoken.at(-1), /ArcNexus Run 42ad93e0 has a review waiting/);
+  await talk('open the review');
+  const siblingLink = 'https://app.example/plan/?project=demo&receipt=' + siblingReceipt;
+  assert.deepEqual(opened, [firstLink, siblingLink]);
+  const secondToken = watch.review.token;
+  assert.notEqual(secondToken, firstToken);
+  assert.equal(await watch.reviewLink(firstToken), firstLink);
   assert.deepEqual(writes, ['arc', 'plat']);
 
   await root.fiber.dispose();
@@ -203,7 +221,14 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   try {
     await restored.desktopWatches.resume();
     assert.equal(restored.desktopWatches.notice, undefined);
-    assert.deepEqual(restored.desktopWatches.list().map(({ identity }) => identity.id), [receipt, report]);
+    assert.deepEqual(restored.desktopWatches.list().map(({ identity }) => identity.id), [receipt, report, siblingReceipt]);
+    assert.equal(restored.desktopWatches.review.token, secondToken);
+    assert.equal(await restored.desktopWatches.reviewLink(secondToken), siblingLink);
+    sibling = { ...sibling, state: 'finished', outcome: { kind: 'completed' } };
+    await restored.desktopWatches.resume();
+    assert.equal(restored.desktopWatches.review, undefined);
+    assert.equal(await restored.desktopWatches.reviewLink(secondToken), undefined);
+    assert.equal(restored.desktopWatches.list()[0].status, 'waiting');
     assert.deepEqual(writes, ['arc', 'plat']);
     assert.equal(reportReads, verifiedReportReads);
   } finally {

@@ -228,7 +228,10 @@ are separate release increments.
   question wording when capture begins. A wording change on the same gate
   expires that offer and makes the updated question eligible to speak.
   Structured review announcements also bind to the proposal or objective
-  revision so a replacement can be announced under the same gate.
+  revision so a replacement can be announced under the same gate. Reviews
+  from different watched workflows can be announced independently. An
+  explicit handoff uses the last acknowledged review announcement, even
+  after restart, and rechecks its exact request before opening the browser.
   Validate against the latest remote state before submitting. A hold pauses
   its own workflow or turn. Other workflows and the voice interface stay
   available. Account and permission checks belong to the connector and host.
