@@ -601,6 +601,32 @@ Run `node --test apps/desktop/test/combined-watch.test.mjs` after building the
 desktop workspace. Focused adapter tests exercise cursor replay, polling
 fallback, stale requests, and wrong scopes separately.
 
+### ArcNexus reference gateway acceptance
+
+On December 3, 2026, the compiled Assistant watch adapter from `7d5a2b7`
+connected to the actual ArcNexus MCP and REST gateways from `ca3070f`.
+The isolated run used Node.js 22.23.5, ArcNexus's Cordis `4.0.0-rc.13`,
+the Assistant's Cordis `4.0.0-rc.14`, and PostgreSQL 18.7. It used
+ArcNexus's hosted workflow fixture to initialize the database and its
+production receipt and journal plugins for durable state and stream events.
+The two loopback gateways used fixture bearer tokens and operator identities.
+
+The adapter found the current receipt by MCP and received a committed
+change on its exact REST receipt stream. It resumed the execution timeline
+from the previous event's cursor after disconnecting. When the REST timeline
+returned an injected 503, an MCP read from the same cursor recovered the next
+committed observation. A different project could not connect. A second
+operator in the same project could neither read nor answer the receipt.
+The gate rejected a stale answer, retained one exact ordinary answer for the
+host to claim, and rejected a second answer. The adapter observed the
+terminal receipt and stopped returning it as a current watch candidate.
+
+Three upstream checks also passed in the isolated environment. They exercised
+the shared REST and MCP timeline cursor, REST stream resumption, and the
+hosted workflow's exact held request. These checks cover the reference
+contract. Deployed authentication, the desktop executable, and voice were
+outside this run.
+
 ### Packaged combined simulation
 
 The reproducible Linux executable with SHA-256
