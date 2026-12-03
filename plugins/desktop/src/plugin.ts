@@ -104,7 +104,7 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
       ...(account.loginUrl ? { loginUrl: account.loginUrl } : {}),
     }),
     change(next) {
-      if (options.registerShortcut && (next.shortcut !== previous.shortcut || current.shortcut.includes('unavailable'))) register();
+      if (options.registerShortcut && (next.shortcut !== previous.shortcut || shortcut.retryable)) register();
       if (next.paused) watches.pause();
       else if (previous.paused || next.watchMinutes !== previous.watchMinutes) void watches.resume().catch(report);
       if (next.paused || next.voice !== previous.voice || next.persona !== previous.persona) {

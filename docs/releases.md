@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`7781e72d3ad283757e5afc6506ea9b09fd98d3510fd7c8edddf2a98b8dba6a27`.
+`8fe96226def2c438aea534096d2167f82b0b54fdcfcc806ca5f7906ecb706f14`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -56,6 +56,8 @@ See [desktop setup and permissions](desktop.md#build-and-start-the-local-candida
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
 The current candidate passed offline launch in Debian 13 and verified
+[shortcut recovery and capture safety](desktop.md#shortcut-loss-and-capture-safety).
+The previous candidate verified
 [pending sign-in and account refresh](desktop.md#account-refresh-at-sign-in-completion).
 The prior candidate verified
 [reply confirmation from a terminal report](desktop.md#confirm-a-reply-when-the-report-closes)
