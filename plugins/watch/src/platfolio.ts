@@ -1,4 +1,5 @@
 import { isRecord } from '../../codex/src/protocol.js';
+import { requireServiceAccess } from '../../mcp/src/http-access.js';
 import type { WatchAdapter, WatchReplyReceipt, WatchSnapshot } from './contracts.js';
 import { authorization, exactId, readSignal, requiredText, trustedOrigin, type Credential } from './remote-http.js';
 
@@ -45,10 +46,10 @@ export class PlatfolioWatch implements WatchAdapter {
 
   async #report(id: string, cancellation: AbortSignal): Promise<Record<string, unknown>> {
     const signal = readSignal(cancellation);
-    const response = await this.http(this.#endpoint, {
+    const response = await requireServiceAccess(await this.http(this.#endpoint, {
       method: 'GET', signal, redirect: 'error',
       headers: { authorization: await authorization(this.credential, signal), accept: 'application/json' },
-    });
+    }));
     if (!response.ok) {
       await response.body?.cancel();
       throw new Error('Platfolio report unavailable (' + response.status + ')');

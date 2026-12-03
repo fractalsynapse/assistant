@@ -21,6 +21,7 @@ export interface StoredWatch {
   identity: WatchIdentity;
   label: string;
   terminal?: WatchOutcome;
+  accessNotice?: string;
 }
 
 export class WatchStore {
@@ -30,7 +31,8 @@ export class WatchStore {
     this.#database = openDatabase(path, `
       CREATE TABLE IF NOT EXISTS desktop_watches (
         key TEXT PRIMARY KEY, connection TEXT NOT NULL, scope TEXT NOT NULL,
-        task TEXT NOT NULL, label TEXT NOT NULL, terminal TEXT CHECK (terminal IN ('completed', 'failed'))
+        task TEXT NOT NULL, label TEXT NOT NULL, terminal TEXT CHECK (terminal IN ('completed', 'failed')),
+        access_notice TEXT
       ) STRICT;
       CREATE TABLE IF NOT EXISTS desktop_watch_acknowledgments (key TEXT PRIMARY KEY) STRICT;
       CREATE TABLE IF NOT EXISTS desktop_watch_replies (
@@ -53,6 +55,7 @@ export class WatchStore {
     this.#ensureColumn('desktop_watch_connections', 'ready', readiness);
     this.#ensureColumn('desktop_watch_replies', 'operation');
     this.#ensureColumn('desktop_watch_replies', 'recovery', recoveryColumn);
+    this.#ensureColumn('desktop_watches', 'access_notice');
   }
 
   connections(): readonly WatchConnection[] {
@@ -90,15 +93,26 @@ export class WatchStore {
 
   list(): readonly StoredWatch[] {
     return this.#database.prepare('SELECT * FROM desktop_watches ORDER BY rowid').all()
-      .map(({ key, connection, scope, task, label, terminal }) => ({
+      .map(({ key, connection, scope, task, label, terminal, access_notice }) => ({
         key: String(key), identity: { connection: String(connection), scope: String(scope), id: String(task) },
         label: String(label),
         ...(terminal === 'completed' || terminal === 'failed' ? { terminal } : {}),
+        ...(typeof access_notice === 'string' ? { accessNotice: access_notice } : {}),
       }));
   }
 
+  denyAccess(key: string): void {
+    this.#database.prepare('UPDATE desktop_watches SET access_notice = ? WHERE key = ? AND access_notice IS NULL AND terminal IS NULL')
+      .run(randomUUID(), key);
+  }
+
+  recordAccess(key: string, label: string): void {
+    this.#database.prepare('UPDATE desktop_watches SET label = ?, access_notice = NULL WHERE key = ? AND (label != ? OR access_notice IS NOT NULL)')
+      .run(label, key, label);
+  }
+
   finish(key: string, label: string, outcome: WatchOutcome): void {
-    this.#database.prepare('UPDATE desktop_watches SET label = ?, terminal = ? WHERE key = ? AND terminal IS NULL')
+    this.#database.prepare('UPDATE desktop_watches SET label = ?, terminal = ?, access_notice = NULL WHERE key = ? AND terminal IS NULL')
       .run(label, outcome, key);
   }
 
@@ -172,8 +186,8 @@ export class WatchStore {
     this.#database.close();
   }
 
-  #ensureColumn(table: 'desktop_watch_connections' | 'desktop_watch_replies',
-                column: 'feed_origin' | 'web_origin' | 'operation' | 'ready' | 'recovery', definition = 'TEXT'): void {
+  #ensureColumn(table: 'desktop_watches' | 'desktop_watch_connections' | 'desktop_watch_replies',
+                column: 'feed_origin' | 'web_origin' | 'operation' | 'ready' | 'recovery' | 'access_notice', definition = 'TEXT'): void {
     if (!this.#database.prepare('PRAGMA table_info(' + table + ')').all().some(({ name }) => name === column)) {
       this.#database.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + definition);
     }

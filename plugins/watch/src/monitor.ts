@@ -1,3 +1,4 @@
+import { ServiceAccessDenied } from '../../mcp/src/http-access.js';
 import type {
   WatchAdapter, WatchCurrentResult, WatchIdentity, WatchNotice, WatchReplyResult, WatchRequest, WatchSnapshot, WatchStatus,
 } from './contracts.js';
@@ -186,7 +187,7 @@ export class WatchMonitor {
     this.options.changed?.();
     clearTimeout(this.#timer);
     const live = this.store.list().filter((watch) => !watch.terminal && this.#adapter(watch.identity));
-    for (const watch of live) this.#startFeed(watch);
+    for (const watch of live) if (!watch.accessNotice) this.#startFeed(watch);
     if (live.length) {
       this.#timer = setTimeout(() => {
         void this.reconcile().catch((error: unknown) => this.options.failed?.(error));
@@ -254,9 +255,12 @@ export class WatchMonitor {
     return adapter?.scope === identity.scope ? adapter : undefined;
   }
 
-  #notice({ key, identity, label, terminal }: StoredWatch): WatchNotice | undefined {
+  #notice({ key, identity, label, terminal, accessNotice }: StoredWatch): WatchNotice | undefined {
     const adapter = this.#adapter(identity);
     if (!adapter) return;
+    if (accessNotice && !this.store.acknowledged(accessNotice)) {
+      return { key: accessNotice, source: adapter.source, label, kind: 'access-denied' };
+    }
     for (const { gate, recovery } of this.store.recoveredReplies(key)) {
       const noticeKey = JSON.stringify([key, gate, 'recovered-reply', recovery]);
       if (!this.store.acknowledged(noticeKey)) {
@@ -303,7 +307,8 @@ export class WatchMonitor {
     let snapshot: WatchSnapshot;
     try {
       snapshot = await adapter.read(watch.identity.id, signal);
-    } catch {
+    } catch (error) {
+      if (error instanceof ServiceAccessDenied) this.#readFailed(watch, adapter, signal, error);
       return;
     }
     if (signal.aborted || this.#adapter(watch.identity) !== adapter) return;
@@ -332,16 +337,24 @@ export class WatchMonitor {
     let state: WatchSnapshot;
     try {
       state = await adapter.read(identity.id, signal);
-    } catch {
-      if (!signal.aborted && this.#adapter(identity) === adapter) {
-        this.#current.delete(key);
-        this.#stopTimeline(key);
-      }
+    } catch (error) {
+      this.#readFailed(watch, adapter, signal, error);
       return;
     }
     if (signal.aborted || this.#adapter(identity) !== adapter) return;
     this.#recoverReplies(key, state);
     if (!watch.terminal) this.#observe(watch, state);
+  }
+
+  #readFailed(watch: StoredWatch, adapter: WatchAdapter, signal: AbortSignal, error: unknown): void {
+    if (signal.aborted || this.#adapter(watch.identity) !== adapter) return;
+    const { key } = watch;
+    if (!watch.terminal && error instanceof ServiceAccessDenied) {
+      this.store.denyAccess(key);
+      this.#stopFeed(key);
+    }
+    this.#current.delete(key);
+    this.#stopTimeline(key);
   }
 
   #recoverReplies(key: string, state: WatchSnapshot): void {
@@ -366,6 +379,7 @@ export class WatchMonitor {
       this.#stopFeed(key);
       this.#stopTimeline(key);
     } else {
+      this.store.recordAccess(key, state.label);
       this.#current.set(key, state);
       this.#trackTimeline(watch, state.execution);
     }

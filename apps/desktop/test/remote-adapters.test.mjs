@@ -67,6 +67,18 @@ test('ArcNexus current workflow resolves an active receipt and ignores retained 
   await assert.rejects(connector.current(signal), /exact UUID/);
 });
 
+test('ArcNexus distinguishes an MCP authorization denial from a transport failure', async () => {
+  for (const status of [401, 403, 503]) {
+    const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'fixture', {
+      async fetch() { return new Response(null, { status }); },
+    });
+    await assert.rejects(connector.read(id, signal), (error) => {
+      assert.equal(error.name === 'ServiceAccessDenied', status !== 503);
+      return true;
+    });
+  }
+});
+
 test('ArcNexus receipt feed validates scope and exact receipt hints', async () => {
   let hints = 0;
   const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'test-operator', {

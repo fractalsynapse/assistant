@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`54ad62f9fbe509ae536739052e73496a548ca0caef1b7ee6f8ecf0a8f97c0197`.
+`0a56fce9296b475d7fe3468b109c3693efe66ea30c0efebfc4514d3b3685d981`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -55,9 +55,12 @@ local read-only tasks and uses bearer tokens for configured MCP services.
 See [desktop setup and permissions](desktop.md#build-and-start-the-local-candidate),
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
-The candidate passed offline launch in Debian 13 and recovered a guarded
-Platfolio reply with managed ChatGPT and a loopback service after the app
-stopped before receiving the response. See
+The candidate passed offline launch in Debian 13 and announced a lost
+watch connection with managed Codex and loopback Platfolio. It restored
+the watch records after upgrade, completed a sibling watch, and deduplicated
+the access notice after restart. See
+[watch access notices](desktop.md#when-a-watched-service-denies-access).
+The preceding candidate verified
 [reply recovery after restart](desktop.md#recover-a-reply-interrupted-by-restart).
 The prior staged candidate verified the
 [spoken ArcNexus watch](desktop.md#start-an-arcnexus-watch-by-voice),

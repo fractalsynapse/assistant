@@ -259,6 +259,35 @@ never reaches the service and a second connection still reconciles. Force
 a keyring cleanup failure, restart the gateway, and verify the disabled
 connection stays inactive until cleanup can be retried.
 
+### When a watched service denies access
+
+An authorization denial from the watch's authoritative endpoint makes
+that watch unavailable and invalidates its current question. The Assistant
+says which watch needs attention and asks the user to check the service
+connection in settings. A repeated denial produces one notice for that
+watch, including across restart. An authorized read clears the condition,
+so a separate loss of access can be announced. Transient transport errors
+leave routine reconciliation silent.
+
+Verify that a denied watch can announce the problem with capture closed,
+that another watch can still finish, and that the denied watch never
+offers a stale question. Restart while access is denied and verify that
+an acknowledged notice stays silent. Restore access and then deny it
+again to check that a new notice is possible. Keep credential renewal
+with the service's authorized sign-in or delegated access path.
+
+On December 3, 2026, Linux candidate
+`0a56fce9296b475d7fe3468b109c3693efe66ea30c0efebfc4514d3b3685d981`
+restored two Platfolio watches from the preceding executable. With managed
+Codex, simulated audio, isolated Secret Service, and loopback Platfolio,
+one watch received HTTP 401 and became unavailable while its sibling
+completed. The Assistant announced both changes with capture closed.
+Restart kept the acknowledged denial silent and did not poll the completed
+watch. A successful read cleared the denial. A later HTTP 403 produced a
+new notice. Connector tests also verified that ArcNexus MCP classifies
+HTTP 401 and 403 as access denials and leaves HTTP 503 on the ordinary
+transport failure path.
+
 ### Ordinary reply design
 
 When the user begins speaking, capture the selected ordinary request's
