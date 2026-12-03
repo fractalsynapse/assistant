@@ -109,6 +109,7 @@ export class VoiceController {
       if (input.handoff) input.parts.push(input.handoff);
       input.handoff = undefined;
       input.partial += text;
+      if (input.released && input.ready && input.partial.trim()) this.#schedule(input);
       return;
     }
     const words = text.trim();
@@ -155,12 +156,25 @@ export class VoiceController {
 
   #schedule(input: Utterance): void {
     clearTimeout(input.finish);
+    const complete = !input.partial.trim() && (input.parts.length || input.handoff);
     input.finish = setTimeout(() => {
       if (this.#input !== input) return;
-      const text = input.handoff ? [...input.parts, input.handoff].join(' ') : input.parts.join(' ');
-      this.#clear(input);
-      void this.#route(text, input.token, input.reviewToken).catch((error) => this.#error(error)).finally(() => this.#announce());
-    }, input.parts.length || input.handoff ? 750 : 5500);
+      void this.#finish(input).catch((error) => this.#error(error)).finally(() => this.#announce());
+    }, complete ? 750 : 5500);
+  }
+
+  async #finish(input: Utterance): Promise<void> {
+    this.#clear(input);
+    if (input.partial.trim()) {
+      // Retire the old thread so a late final cannot become part of the next hold.
+      await this.voice.close();
+      if (this.#canAnnounce()) {
+        await this.voice.speak('I did not catch the full request. Please repeat it.', () => this.#canAnnounce());
+      }
+      return;
+    }
+    const text = input.handoff ? [...input.parts, input.handoff].join(' ') : input.parts.join(' ');
+    await this.#route(text, input.token, input.reviewToken);
   }
 
   #clear(input: Utterance): void {

@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`45708bb060e053178dc59384ae6fbce2f00cb7a017459f6b78894fa5ca9c0db6`.
+`1ca65ff0c0dbaf2f9838f78bc8ad3ab0636dabada5f3c908bcc7429169a911b4`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -55,8 +55,12 @@ local read-only tasks and uses bearer tokens for configured MCP services.
 See [desktop setup and permissions](desktop.md#build-and-start-the-local-candidate),
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
-The candidate passed offline launch in Debian 13 and the
-[concurrent announcement check](desktop.md#concurrent-announcement-acceptance). The [disconnect candidate](desktop.md#disconnect-and-credential-cleanup-acceptance)
+The candidate passed offline launch in Debian 13 and completed a generated
+voice command using its embedded App Server. The
+[incomplete transcript recovery](desktop.md#incomplete-transcript-recovery)
+behavior passed separately with managed voice and injected transcript loss.
+The [concurrent announcement candidate](desktop.md#concurrent-announcement-acceptance)
+verified queued speech submission. The [disconnect candidate](desktop.md#disconnect-and-credential-cleanup-acceptance)
 qualified simulated token cleanup. The
 [audio candidate](desktop.md#playback-and-interruption-acceptance) qualified
 generated-speech interruption. The previous reproducible binary passed the
