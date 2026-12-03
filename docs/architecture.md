@@ -210,9 +210,8 @@ are separate release increments.
 ### Voice, settings, and task monitoring
 
 - **Wake and interrupt.** A shortcut registered by the desktop arms capture
-  on the first hold. The configurable default is F12. Request “How can I help?”
-  on keydown when greetings are enabled. Playback uses the configured voice
-  as soon as the connection is ready. User speech interrupts
+  on the first hold. The configurable default is F12. Keydown opens the
+  microphone for direct input. User speech interrupts active task playback
   playback without interrupting capture or unrelated work. Release, shortcut
   session loss, pause, and shutdown close the microphone. Audio output can start
   independently to deliver an alert with the microphone closed. Close the
@@ -302,7 +301,7 @@ dependent evidence.
 | --- | --- |
 | **Shared contracts and npm** | A clean downstream fixture installs the candidate package, composes its exported Cordis plugins, and executes a batch to a recorded outcome. Tests cover rejected capabilities, stale input, overlapping claims, cancellation and disposal, interleaved Codex events, and disconnect recovery. Each advertised Cordis version has a host composition test. |
 | **Worker image** | Run the candidate image by immutable identity in Docker Compose. Test two profiles, readiness, invalid config, graceful stop, durable restart, and isolated scope. Verify a meaningful managed Codex run and pull the released GHCR digest for the final Compose check. |
-| **Desktop binary** | On a clean supported machine, launch the shipped file with no separately installed Node.js or Codex and no bundled browser. Complete managed sign-in. With the settings browser closed, exercise the registered shortcut, greeting interruption, two concurrent tasks, and a spoken alert with the microphone off. Restart and recover watched tasks. Verify disconnect, permission loss, and pause. |
+| **Desktop binary** | On a clean supported machine, launch the shipped file with no separately installed Node.js or Codex and no bundled browser. Complete managed sign-in. With the settings browser closed, exercise the registered shortcut, interruption of active task playback, two concurrent tasks, and a spoken alert with the microphone off. Restart and recover watched tasks. Verify disconnect, permission loss, and pause. |
 | **Platform connectors** | With test identities, watch one ArcNexus receipt and one Platfolio report concurrently. Exercise replay and polling, a valid clarification, stale and wrong-scope rejection, and a lost response after a write. Verify that per-task holds leave other work running. Exercise review approval separately before enabling voice writes for that operation. |
 
 ## Adoption sequence

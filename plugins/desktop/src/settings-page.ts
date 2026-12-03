@@ -37,7 +37,6 @@ export const page = `<!doctype html>
     <label for="voice">Voice</label><select id="voice">${options(voices)}</select>
     <label for="persona">Speaking style</label><textarea id="persona" rows="3" maxlength="500"></textarea>
     <label for="watch-minutes">Watch refresh interval in minutes</label><input id="watch-minutes" type="number" min="1" max="60">
-    <label class="check"><input type="checkbox" id="greeting"> Play a greeting when I hold the shortcut</label>
     <label class="check"><input type="checkbox" id="paused"> Pause the assistant</label>
     <button type="submit">Save settings</button>
   </form>
@@ -75,7 +74,6 @@ if (fragment) {
 }
 const token = sessionStorage.getItem('assistant-settings') || '';
 const valueFields = ['shortcut', 'voice', 'persona'];
-const checkboxFields = ['paused', 'greeting'];
 async function request(path, method, body) {
   const response = await fetch(path, {
     method,
@@ -115,7 +113,7 @@ function report(error) { field('message').textContent = error.message; }
 async function load() {
   const settings = await request('/api/settings', 'GET');
   for (const id of valueFields) field(id).value = settings[id];
-  for (const id of checkboxFields) field(id).checked = settings[id];
+  field('paused').checked = settings.paused;
   field('watch-minutes').value = settings.watchMinutes;
   setInterval(() => request('/api/settings', 'GET').catch(report), 2000);
 }
@@ -123,7 +121,7 @@ field('settings').addEventListener('submit', (event) => {
   event.preventDefault();
   const settings = Object.fromEntries([
     ...valueFields.map((id) => [id, field(id).value]),
-    ...checkboxFields.map((id) => [id, field(id).checked]),
+    ['paused', field('paused').checked],
     ['watchMinutes', Number(field('watch-minutes').value)],
   ]);
   request('/api/settings', 'PUT', settings).then(() => { field('message').textContent = 'Saved'; }, report);

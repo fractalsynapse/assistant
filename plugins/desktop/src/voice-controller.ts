@@ -15,7 +15,6 @@ interface VoiceTasks {
 
 interface VoiceActions {
   enabled(): boolean;
-  greeting(): boolean;
   microphone(state: string): void;
   failure(error: Error): void;
   openReview?(url: string): Promise<void>;
@@ -83,9 +82,6 @@ export class VoiceController {
       if (input.released) this.#schedule(input);
       else this.state.microphone('Listening');
     }, (error: unknown) => this.#failed(input, error));
-    if (this.state.greeting() && !input.token) {
-      void this.voice.speak('How can I help?', () => this.#canGreet(input)).catch((error) => this.#error(error));
-    }
   }
 
   release(): void {
@@ -314,10 +310,6 @@ export class VoiceController {
       // Leave the native page closed when the review or browser is unavailable.
     }
     if (this.state.enabled() && !this.#input) await this.voice.speak('I could not open the captured review.');
-  }
-
-  #canGreet(input: Utterance): boolean {
-    return this.#input === input && !input.released && !input.spoken && this.state.enabled();
   }
 
   #failed(input: Utterance, error: unknown): void {

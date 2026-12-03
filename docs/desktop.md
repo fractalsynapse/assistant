@@ -19,7 +19,7 @@ and verifies its digest before starting it.
 | **Settings** | Bind only to loopback. The settings page can load without a credential and carries no user data. API reads and updates require the session credential supplied in the settings URL fragment. Reject foreign origins and invalid settings. Persist settings across restart. |
 | **Managed sign-in** | Open the Codex OAuth URL in the system browser. Track the account state without transmitting credentials to the page or recording them in task state. Reconcile account and pause changes while the browser is closed. |
 | **Local work** | Start two real Codex turns with the read-only task policy. A blocking question on one allows the other to complete. A delayed answer can target only the captured question. Reload marks lost local turns interrupted and retains their prior status history. |
-| **Audio** | Negotiate App Server WebRTC v3 with the qualified Node peer. PCM playback uses the user's PipeWire session. Starting and releasing the desktop shortcut opens and closes PCM capture. Voice input can cut the greeting on the speaker. Repeat with settings closed and verify no capture during autonomous alerts. |
+| **Audio** | Negotiate App Server WebRTC v3 with the qualified Node peer. PCM playback uses the user's PipeWire session. Starting and releasing the desktop shortcut opens and closes PCM capture. Voice input can interrupt a task announcement. Repeat with settings closed and verify no capture during autonomous alerts. |
 | **Artifact** | Launch the SEA from a clean supported host. It includes the pinned App Server executable, its notices, the settings assets, and the Node runtime. It uses the host's PipeWire and input devices. Verify managed sign-in and a real sandboxed task from the packaged entry point. |
 
 Use the registered shortcut on the target desktop for the capture and playback claims.
@@ -68,13 +68,11 @@ it, and release closes it. Change the binding in settings and verify that
 the former binding has stopped activating the assistant. Confirm the separate
 speaker path with the microphone closed. [XDG Global Shortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html)
 
-Use a short sample of steady fan-like noise before a spoken phrase in the
-greeting test. Request the configured voice on keydown. A cold connection
-takes time to open. The greeting can start during the quiet part and must stop
-when the operator speaks over it. Use a low-frequency filter for the local
-speech onset check. While waiting for speech, keep a rolling 240 ms of input
-locally and let the peer send silence. When speech starts, transmit the
-unfiltered lead-in and continue streaming unfiltered audio through pauses
+Keydown starts capture directly. Use steady fan-like noise before a spoken
+phrase in the interruption test. The active task announcement can keep playing
+through the noise and must stop when the operator speaks over it. A low-frequency
+filter qualifies local speech onset. Keep a rolling 240 ms of audio locally
+until speech starts, then send the unfiltered lead-in and stream through pauses
 until release.
 
 Some App Server v3 turns emit user transcript fragments and a client
@@ -389,3 +387,9 @@ green or blue. The operator heard the question with capture closed, replied
 on a new F12 hold, and the task completed with `You chose green.` The voice
 session returned to Idle after the exchange and the desktop stayed available.
 The operator reported intermittent garbling during the exchange.
+
+The subsequent greeting candidate had SHA-256
+`0bd3986a1cb54c0f15cb45024e112c3107afce2c0f48db9e633a8803d73b0c98`.
+The operator heard only a fragment of the greeting during a silent hold.
+The spoken task still completed. The operator chose to remove the greeting
+and keep spoken task questions and outcomes.

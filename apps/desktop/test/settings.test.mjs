@@ -62,7 +62,7 @@ test('local settings need their browser credential and same-origin writes', asyn
   context.after(() => rm(directory, { force: true, recursive: true }));
   const file = join(directory, 'settings.json');
   assert.equal((await SettingsStore.open(file)).current.shortcut, 'F12');
-  await writeFile(file, JSON.stringify({ button: 'back', persona: 'Brief' }), { mode: 0o600 });
+  await writeFile(file, JSON.stringify({ button: 'back', greeting: true, persona: 'Brief' }), { mode: 0o600 });
   const store = await SettingsStore.open(file);
   let signinCalls = 0;
   const local = await serveSettings(store, {
@@ -80,11 +80,13 @@ test('local settings need their browser credential and same-origin writes', asyn
   const markup = await page.text();
   assert(!markup.includes(url.hash.slice(1)));
   assert.match(markup, /id="shortcut"[^>]+placeholder="F12"/);
+  assert(!markup.includes('id="greeting"'));
   assert.equal((await fetch(url.origin + '/api/settings')).status, 401);
   const load = await fetch(url.origin + '/api/settings', { headers: { authorization } });
   const loaded = (await load.json()).settings;
   assert.equal(loaded.shortcut, 'F12');
   assert.equal(loaded.persona, 'Brief');
+  assert(!Object.hasOwn(loaded, 'greeting'));
 
   const update = (origin, settings) => fetch(url.origin + '/api/settings', {
     method: 'PUT',

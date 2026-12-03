@@ -75,7 +75,6 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
   );
   const voiceControl = new VoiceController(local, voice, audio, {
     enabled: () => account.managed && !settings.current.paused,
-    greeting: () => settings.current.greeting,
     microphone: (state) => { current.microphone = state; },
     failure(error) { current.voice = 'Unavailable'; report(error); },
     openReview: openBrowser,
