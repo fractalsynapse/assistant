@@ -36,6 +36,9 @@ prompted. Updates keep an existing saved shortcut. Display the binding the
 desktop granted. Keep capture closed
 while approval is pending or unavailable. Begin capture on activation and
 close it on deactivation, a changed binding, portal loss, or pause.
+If the shortcut session ends or registration is canceled, save settings to
+register the same binding again. Capture stays off until the portal grants
+the shortcut and reports a new press.
 For hosts that require application identity, the executable creates a hidden
 Assistant desktop entry in the user's XDG applications directory. The portal
 uses that entry to label this application's permission prompt.
@@ -67,6 +70,10 @@ typing and mouse interaction leave the microphone closed, activation opens
 it, and release closes it. Change the binding in settings and verify that
 the former binding has stopped activating the assistant. Confirm the separate
 speaker path with the microphone closed. [XDG Global Shortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html)
+
+Exercise pause during capture and a portal session ending without a release.
+Verify that capture closes and the canceled utterance starts no work. Save
+the current shortcut after session loss and check its next hold and release.
 
 Keydown starts capture directly. Use steady fan-like noise before a spoken
 phrase in the interruption test. The active task announcement can keep playing
@@ -989,6 +996,27 @@ the staged executable completed the full flow. Physical playback clarity,
 a physical shortcut press on this candidate, and fresh managed sign-in
 remain open. This test measured audio and timing without measuring token
 or billing usage.
+
+#### Shortcut loss and capture safety
+
+The account-refresh candidate closed capture when its shortcut session
+ended. Saving the unchanged F12 shortcut then left the session closed.
+The settings gateway regression reproduced that failure and verified that
+saving creates a new registration after session loss.
+
+On December 3, 2026, the staged executable with SHA-256
+`8fe96226def2c438aea534096d2167f82b0b54fdcfcc806ca5f7906ecb706f14`
+ran with the normal PipeWire processes in an isolated graph with virtual
+devices. A private shortcut fixture sent F12 events and ended the session
+without sending a release. Pause closed the microphone after generated
+speech, and resume while F12 was still held left it closed. A later session
+loss closed capture with no task dispatch. Saving the same binding restored
+the shortcut. Its first hold opened capture and release closed it.
+
+A separate run gave `pw-cat` an isolated PipeWire socket name with no server.
+The executable reported the microphone failure, closed capture, and started
+no task. Both runs reused an isolated managed profile. Physical F12 and
+microphone checks remain open.
 
 ### Concurrent announcement acceptance
 

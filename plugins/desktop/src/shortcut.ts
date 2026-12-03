@@ -41,13 +41,27 @@ export class ShortcutGate {
 export class DesktopShortcut {
   #generation = 0;
   #stop: (() => Promise<void>) | undefined;
+  #retryable = false;
 
   constructor(private readonly gate: ShortcutGate, private readonly status: (message: string) => void) {}
 
+  get retryable(): boolean { return this.#retryable; }
+
   async register(value: string): Promise<void> {
     const generation = ++this.#generation;
+    this.#retryable = false;
     await this.#stop?.();
     if (generation !== this.#generation) return;
+    this.#stop = undefined;
+    try {
+      await this.#bind(value, generation);
+    } catch (error) {
+      this.#lost(generation);
+      throw error;
+    }
+  }
+
+  async #bind(value: string, generation: number): Promise<void> {
     const binding = shortcutBinding(value);
     if (!binding) throw new Error('Invalid global shortcut');
     this.status('Registering desktop shortcut');
@@ -59,10 +73,7 @@ export class DesktopShortcut {
     let finalStatus = false;
     let registered = false;
     const closed = new Promise<void>((resolve) => child.once('close', () => {
-      if (generation === this.#generation) {
-        this.gate.cancel();
-        if (!finalStatus) this.status('Keyboard shortcut unavailable');
-      }
+      this.#lost(generation, finalStatus ? undefined : 'Keyboard shortcut unavailable');
       resolve();
     }));
     this.#stop = async () => {
@@ -72,11 +83,11 @@ export class DesktopShortcut {
       await closed;
     };
     child.once('error', () => {
-      if (generation === this.#generation) this.status('Desktop shortcut portal unavailable');
       finalStatus = true;
+      this.#lost(generation, 'Desktop shortcut portal unavailable');
     });
     lines.on('line', (line) => {
-      if (generation !== this.#generation) return;
+      if (generation !== this.#generation || finalStatus) return;
       try {
         const event: unknown = JSON.parse(line);
         if (!isRecord(event)) return;
@@ -86,13 +97,21 @@ export class DesktopShortcut {
         }
         if (typeof event.held === 'boolean' && registered) this.gate.receive(event.held);
         if (typeof event.status === 'string') {
-          this.status(event.status);
           finalStatus = event.status.startsWith('Shortcut ');
+          if (finalStatus) this.#lost(generation, event.status);
+          else this.status(event.status);
         }
       } catch {
         this.gate.cancel();
       }
     });
+  }
+
+  #lost(generation: number, status?: string): void {
+    if (generation !== this.#generation) return;
+    this.#retryable = true;
+    this.gate.cancel();
+    if (status) this.status(status);
   }
 
   async close(): Promise<void> {
