@@ -94,6 +94,7 @@ applicable acceptance cases before implementing the behavior.
 | P6.2 | Passed | Release notes, architecture index and runbooks | Public npm on Node.js 22.13.0 and 24.23.0, published worker on Compose v5.6.0, offline Debian 13 desktop candidate, December 3, 2026 | Verified the linked package and worker identities, sample profile, exact worker backup and restore, offline candidate check, and documentation links. | [Release and candidate notes](releases.md) |
 | P6.3 | Passed | `@fractalsynapse/agent@0.1.0`, source `b43bcb7613b9d1eb2e7652fd4a2cd734a81811e9` | Public npm and clean consumer, December 3, 2026 | Verified the registry integrity against the reviewed tarball and installed without registry credentials. The strict TypeScript consumer processed versioned work. | [npm release](foundation-evidence.md#npm-010-release) |
 | P6.4 | Passed | `worker-v0.1.1`, GHCR digest `sha256:e69207c111be7885ec044c8e9203b92cf3b6f7560be845bfd73f839a84db1d56` | GitHub Actions, GHCR, and local Docker Compose, December 3, 2026 | Verified the trust bundle, embedded App Server, and two fixture profiles on the pulled image. Independently ran a managed Codex task and verified the exact receipt after a local Compose restart. | [Worker release evidence](foundation-evidence.md#worker-011-release) |
+| P6.5 | Local copied bundle verified | Linux candidate `sha256:5b35c720a75e24ee50397acea1c7bb8f8b4cf19bab73134561e0137d50b8c622` | Network-disabled Debian 13, December 3, 2026 | Verified the release-format checksum against the recorded digest, launched the accepted bytes offline, and preserved the source copy. The regression rejects a binary or manifest replacement before launch. GitHub publication and download remain open. | [Stage and verify the release assets](desktop.md#stage-and-verify-the-release-assets) |
 | P6.5 | Partial | Linux candidate `sha256:8b4ed18fecd36833480715244695e42de00242bb9f7153760f6f940e65755f5e` | Local staging and clean Debian 13 container, December 3, 2026 | Staged the verified executable and SHA256SUMS, verified copies in a separate directory, and launched the copied file offline. Rejected a mismatch before launch in the verifier test. Live acceptance and published download remain open. | [Stage and verify the release assets](desktop.md#stage-and-verify-the-release-assets) |
 
 ## Phase 0. Baseline and qualification
@@ -330,8 +331,10 @@ applicable acceptance cases before implementing the behavior.
 - [ ] **P6.5. Distribute and launch Linux.** With maintainer authorization,
   stage the accepted executable and checksum, then make both files available
   through the agreed channel. Verify a mismatched digest blocks staging
-  before launch. Verify the published checksum and launch the downloaded
-  file in the clean environment. Confirm it matches the artifact covered
+  before launch. Verify both downloaded files using the digest recorded
+  before publication. A replaced executable or a checksum naming another
+  file must fail before launch. Verify the accepted download in the clean
+  environment. Confirm it matches the artifact covered
   by the managed sign-in, closed-browser, and combined workflow evidence.
 - [ ] **P6.6. Confirm MVP completion.** Verify all required checks against
   delivered artifacts. Record artifact locations and versions, hosted and

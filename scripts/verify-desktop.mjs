@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { constants } from 'node:fs';
-import { chmod, copyFile, mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 import upstream from '../plugins/desktop/src/codex-asset.json' with { type: 'json' };
@@ -12,15 +13,20 @@ const baseImage = 'debian:13-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e743
 const executable = 'assistant-linux-x64';
 const { values, positionals: [path, ...extra] } = parseArgs({
   allowPositionals: true,
-  options: { sha256: { type: 'string' }, stage: { type: 'string' } },
+  options: { sha256: { type: 'string' }, stage: { type: 'string' }, downloaded: { type: 'boolean' } },
 });
 if (!path || extra.length) {
-  throw new Error('Usage: npm run verify:desktop -- [--sha256 DIGEST] [--stage DIRECTORY] /path/to/assistant-linux-x64');
+  throw new Error([
+    'Usage: npm run verify:desktop -- [--sha256 DIGEST] [--stage DIRECTORY] EXECUTABLE',
+    '       npm run verify:desktop -- --downloaded --sha256 DIGEST DIRECTORY',
+  ].join('\n'));
 }
 const expected = values.sha256?.toLowerCase();
 if (expected !== undefined && !/^[a-f0-9]{64}$/.test(expected)) throw new Error('Expected a SHA-256 digest');
 if (values.stage !== undefined && !expected) throw new Error('Release staging requires --sha256');
 if (values.stage === '') throw new Error('Choose a new directory for the release assets');
+if (values.downloaded && !expected) throw new Error('Download verification requires --sha256');
+if (values.downloaded && values.stage !== undefined) throw new Error('Choose either --downloaded or --stage');
 
 const smoke = [
   '! command -v node >/dev/null',
@@ -52,14 +58,22 @@ async function verifyDesktop(artifact) {
   return { digest, appServer: status.appServer };
 }
 
+function checksumLine(digest) {
+  return digest + '  ' + executable + '\n';
+}
+
+async function verifyCopy(artifact, directory) {
+  const destination = join(directory, executable);
+  await copyFile(artifact, destination, constants.COPYFILE_EXCL);
+  await chmod(destination, 0o755);
+  return verifyDesktop(destination);
+}
+
 async function stageDesktop(artifact, directory) {
   await mkdir(directory, { mode: 0o700 });
-  const destination = join(directory, executable);
   try {
-    await copyFile(artifact, destination, constants.COPYFILE_EXCL);
-    await chmod(destination, 0o755);
-    const result = await verifyDesktop(destination);
-    await writeFile(join(directory, 'SHA256SUMS'), result.digest + '  ' + executable + '\n', { flag: 'wx' });
+    const result = await verifyCopy(artifact, directory);
+    await writeFile(join(directory, 'SHA256SUMS'), checksumLine(result.digest), { flag: 'wx' });
     return result;
   } catch (error) {
     await rm(directory, { recursive: true, force: true });
@@ -67,10 +81,24 @@ async function stageDesktop(artifact, directory) {
   }
 }
 
-const artifact = resolve(path);
-if (!(await stat(artifact)).isFile()) throw new Error('Choose a Linux executable file');
-const { digest, appServer } = values.stage
-  ? await stageDesktop(artifact, resolve(values.stage))
-  : await verifyDesktop(artifact);
+async function verifyDownload(directory) {
+  const manifest = await readFile(join(directory, 'SHA256SUMS'), 'utf8');
+  if (manifest !== checksumLine(expected)) throw new Error('Release checksum does not match the accepted desktop asset');
+  const copy = await mkdtemp(join(tmpdir(), 'assistant-verify-download-'));
+  try {
+    return await verifyCopy(join(directory, executable), copy);
+  } finally {
+    await rm(copy, { recursive: true, force: true });
+  }
+}
+
+async function verifyPath(path) {
+  const artifact = resolve(path);
+  if (values.downloaded) return verifyDownload(artifact);
+  if (!(await stat(artifact)).isFile()) throw new Error('Choose a Linux executable file');
+  return values.stage ? stageDesktop(artifact, resolve(values.stage)) : verifyDesktop(artifact);
+}
+
+const { digest, appServer } = await verifyPath(path);
 console.log('Verified desktop SHA-256 ' + digest);
 console.log(appServer);

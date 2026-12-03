@@ -34,3 +34,11 @@ jobs:
         run: |
           node scripts/build-desktop.mjs --output "$RUNNER_TEMP/rebuild/assistant-linux-x64"
           cmp -s "$RUNNER_TEMP/desktop-assets/assistant-linux-x64" "$RUNNER_TEMP/rebuild/assistant-linux-x64"
+      - name: Verify a copied download as a regular user
+        run: |
+          download="$RUNNER_TEMP/desktop-download"
+          mkdir "$download"
+          install -m 644 "$RUNNER_TEMP/desktop-assets/assistant-linux-x64" "$download/assistant-linux-x64"
+          install -m 644 "$RUNNER_TEMP/desktop-assets/SHA256SUMS" "$download/SHA256SUMS"
+          digest=$(sha256sum "$RUNNER_TEMP/assistant-linux-x64")
+          npm run verify:desktop -- --downloaded --sha256 "${digest%% *}" "$download"

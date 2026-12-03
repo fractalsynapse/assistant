@@ -12,7 +12,7 @@ import codex from '../../../plugins/desktop/src/codex-asset.json' with { type: '
 const verifier = fileURLToPath(new URL('../../../scripts/verify-desktop.mjs', import.meta.url));
 const run = promisify(execFile);
 
-test('release staging checks the accepted digest before launch and preserves exact bytes', async (context) => {
+test('release staging and download verification require the exact accepted executable', async (context) => {
   const folder = await mkdtemp(join(tmpdir(), 'assistant-stage-release-'));
   context.after(() => rm(folder, { recursive: true, force: true }));
   const tools = join(folder, 'bin');
@@ -65,4 +65,33 @@ printf '%s\\n' '${success}'
   await assert.rejects(verify(['--sha256', digest, '--stage', stage, source]), /EEXIST/);
   assert.equal(await readFile(manifest, 'utf8'), digest + '  assistant-linux-x64\n');
   await verify(['--sha256', digest, binary]);
+
+  const download = join(folder, 'copied download');
+  await mkdir(download);
+  const downloadedBinary = join(download, 'assistant-linux-x64');
+  const downloadedManifest = join(download, 'SHA256SUMS');
+  const accepted = digest + '  assistant-linux-x64\n';
+  await writeFile(downloadedBinary, candidate, { mode: 0o644 });
+  await writeFile(downloadedManifest, accepted);
+  await rm(marker);
+  await assert.rejects(verify(['--downloaded', download]), /requires --sha256/);
+  await verify(['--downloaded', '--sha256', digest, download]);
+  const launchedCopy = await readFile(marker, 'utf8');
+  assert.notEqual(launchedCopy, downloadedBinary);
+  await assert.rejects(stat(launchedCopy), missing);
+  assert.deepEqual(await readFile(downloadedBinary), candidate);
+  assert.equal((await stat(downloadedBinary)).mode & 0o777, 0o644);
+  assert.equal(await readFile(downloadedManifest, 'utf8'), accepted);
+
+  await rm(marker);
+  await writeFile(downloadedManifest, digest + '  unrelated-file\n');
+  await assert.rejects(verify(['--downloaded', '--sha256', digest, download]), /release checksum/i);
+  await assert.rejects(stat(marker), missing);
+  await writeFile(downloadedManifest, accepted + digest + '  unrelated-file\n');
+  await assert.rejects(verify(['--downloaded', '--sha256', digest, download]), /release checksum/i);
+  await assert.rejects(stat(marker), missing);
+  await writeFile(downloadedManifest, accepted);
+  await writeFile(downloadedBinary, 'Replaced download');
+  await assert.rejects(verify(['--downloaded', '--sha256', digest, download]), /digest mismatch/i);
+  await assert.rejects(stat(marker), missing);
 });
