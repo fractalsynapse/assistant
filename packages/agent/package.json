@@ -1,8 +1,14 @@
 {
-  "name": "@assistant/agent",
-  "version": "0.0.0",
+  "name": "@fractalsynapse/agent",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "Cordis agent runner and Codex App Server adapters",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fractalsynapse/assistant.git",
+    "directory": "packages/agent"
+  },
   "engines": {
     "node": ">=22.13"
   },
@@ -30,6 +36,6 @@
     "check": "tsc --noEmit"
   },
   "peerDependencies": {
-    "cordis": "4.0.0-rc.14"
+    "cordis": "4.0.0-rc.12 || 4.0.0-rc.13 || 4.0.0-rc.14"
   }
 }

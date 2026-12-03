@@ -35,12 +35,17 @@ applicable acceptance cases before implementing the behavior.
 | P0.1 | Passed | `c9ce16a` plus existing local work | Linux x86-64, December 3, 2026 | Prototype suite passed five tests. User's physical-button observation is recorded separately. | [Foundation baseline](foundation-evidence.md#baseline-and-intended-checks) |
 | P0.2 | Passed | Phase 0 acceptance design | December 3, 2026 | Identified observable behavior and the environment needed for each surface and failure case. | [Acceptance before implementation](foundation-evidence.md#acceptance-before-implementation) |
 | P0.3 | Partial | Upstream Codex `0.171.0-alpha.13` and local SEA experiment | Clean Debian 13 container and Ubuntu Linux host, December 3, 2026 | Single-file handshake passed in container. Standalone binary enforced read-only sandbox on host. Fresh managed sign-in and prescribed sandbox work in the packaged target remain open. | [Embedded App Server](foundation-evidence.md#embedded-app-server) |
-| P0.4 | Partial | Codex `0.171.0-alpha.13`, Werift `0.29.3` | Signed-in Ubuntu Linux host, December 3, 2026 | Node-only WebRTC produced non-silent decoded speech with capture closed. System playback, physical capture, and interruption remain open. | [Browser-free speech transport](foundation-evidence.md#browser-free-speech-transport) |
+| P0.4 | Partial | Codex `0.171.0-alpha.13`, Werift `0.29.3` | Signed-in Ubuntu Linux host, December 3, 2026 | The packaged app delivered non-silent decoded audio to PipeWire with capture closed. Physical capture and live interruption remain open. | [Desktop candidate results](desktop.md#candidate-results) |
 | P0.5 | Waiting for access | ArcNexus and Platfolio reference revisions | Source review, December 3, 2026 | Identified scoped interfaces and a missing Platfolio guard in the reference checkout. Live endpoint and test scope requested through the user question tool. | [Source observations](foundation-evidence.md#source-observations) |
 | P1.3 | Passed | Workspace transport and turn runner candidate | Ubuntu Linux, Node.js `24.23.0`, December 3, 2026 | Real child initialization and disposal. Scripted protocol covered correlation, early/interleaved events, interrupt, and disconnect. | [Shared App Server transport](foundation-evidence.md#shared-app-server-transport) |
 | P1.1–P1.2, P1.4 | Passed | Private package candidate | Linux and clean npm consumer, December 3, 2026 | Verified source boundaries, a durable versioned run, scoped capability checks, exact replies, recovery, and a complete batch through installed public exports. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
+| P2.1–P2.5 | Partial | Local Linux desktop candidate `sha256:fe3c034a79b1d958cbf21e643e4801e0d2d41fb806ebf75014ed4cfe9900d591` | Clean Debian container and Ubuntu desktop, December 3, 2026 | Booted with embedded App Server, played a signed-in announcement with capture off, verified exact parallel Codex task handling, and tested settings and mouse-gate logic. Fresh browser sign-in, physical capture, and the combined journey remain open. | [Desktop candidate results](desktop.md#candidate-results) |
+| P3.1–P3.4 | Partial | Local Linux watch candidate `sha256:ff3abec6dfcb957b697b5144b5b88c011b9d8e83affe9d9624373bd1135026d3` | Linux desktop and protocol fixtures, December 3, 2026 | Verified that both watch adapters can read an exact resource, survive restart, suppress duplicate and routine announcements, and leave capture closed. Live accounts, ArcNexus feed replay, credential renewal, and native review handoff remain open. | [Remote watch candidate](desktop.md#remote-watch-candidate) |
 | P4.1–P4.2 | Partial | Compose worker image candidate | Linux Docker Compose and managed host profile, December 3, 2026 | Verified two test scopes, ready state, exclusive recovery, shutdown and persisted work through Compose. Real model work passed with a managed host profile. Two dedicated managed container identities remain unverified. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
 | P4.3 | Passed | Local image `sha256:c14be3375c9922ac10c574ac47c340abc90d1c3f9bfe4cd8261d8622424d2b71` | Docker Compose v5.6.0, December 3, 2026 | Ran two profiles through the actual Compose gateway with a scripted App Server; verified named volume persistence, a matching answer and image identity after restart. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
+| P4.4 | Passed | `@fractalsynapse/agent@0.1.0` candidate, Platfolio `60d4564`, ArcNexus `ca3070f` | Isolated downstream environments with pinned Cordis, December 3, 2026 | Installed with strict peers. Exercised the Platfolio runner/kernel and ArcNexus harness at their actual entry points with scoped fixtures. | [Downstream results](foundation-evidence.md#downstream-results) |
+| P6.3 | Partial | `@fractalsynapse/agent@0.1.0` candidate | Clean npm workspace, December 3, 2026 | Installed the packed candidate and ran the TypeScript consumer. Registry publication awaits a publishing sign-in. | [Downstream results](foundation-evidence.md#downstream-results) |
+| P6.4 | Passed | `worker-v0.1.0`, GHCR digest `sha256:5253525d76da808d759b71746d07dc8f7ccd469bdbaddcf3d58a8bb72cfaa01c` | GitHub Actions and authenticated GHCR, December 3, 2026 | Published from the merged revision and pulled the digest. The two-profile Compose acceptance passed on the pulled bytes. | [Release workflow](https://github.com/fractalsynapse/assistant/actions/runs/47123435381) |
 
 ## Phase 0. Baseline and qualification
 
@@ -167,7 +172,7 @@ applicable acceptance cases before implementing the behavior.
   profiles, and named volume bindings. Process scoped work through the
   Compose gateway, restart it, and observe recovered status or continued
   work. Keep hosted deployment with Platfolio.
-- [ ] **P4.4. Downstream composition.** Install the candidate package into the
+- [x] **P4.4. Downstream composition.** Install the candidate package into the
   Platfolio and ArcNexus integration environments. Exercise shared runner
   contracts at Platfolio's kernel seam and the shared App Server adapter at
   ArcNexus's harness seam. Verify the host's permissions, state ownership,
@@ -214,7 +219,7 @@ applicable acceptance cases before implementing the behavior.
   publish the reviewed package version. Verify registry availability and
   install and run it from a clean workspace by its published version.
   Record the source revision and package identity.
-- [ ] **P6.4. Publish and verify OCI.** With maintainer authorization,
+- [x] **P6.4. Publish and verify OCI.** With maintainer authorization,
   publish the worker image to GitHub Container Registry and record its
   release digest and provenance. Pull from the registry by digest and
   verify through Compose that the worker runs work and can recover. Confirm the two

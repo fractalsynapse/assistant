@@ -11,10 +11,10 @@ declare module 'cordis' {
 }
 
 export async function codexPlugin(context: Context, options: AppServerOptions): Promise<void> {
-  context.provide('assistantCodex', await openOwnedServer(context, options));
+  context.provide('assistantCodex', await openScopedAppServer(context, options));
 }
 
-async function openOwnedServer(context: Context, options: AppServerOptions, signal?: AbortSignal): Promise<AppServer> {
+export async function openScopedAppServer(context: Context, options: AppServerOptions, signal?: AbortSignal): Promise<AppServer> {
   const startup = new AbortController();
   const opening = AppServer.open(options, signal ? AbortSignal.any([startup.signal, signal]) : startup.signal);
   context.effect(() => () => {
@@ -29,7 +29,7 @@ export async function codexRuntimePlugin(
   { startupSignal, ...options }: Omit<AppServerOptions, 'onRequest'> & { startupSignal?: AbortSignal },
 ): Promise<void> {
   const router = new CodexToolRouter();
-  const server = await openOwnedServer(context, {
+  const server = await openScopedAppServer(context, {
     ...options,
     experimentalApi: true,
     onRequest: (message) => router.request(message),

@@ -7,6 +7,7 @@ import { isRecord } from './protocol.js';
 export interface AppServerMessage {
   method: string;
   params?: unknown;
+  id?: string | number;
 }
 
 export interface AppServerOptions {
@@ -165,7 +166,7 @@ export class AppServer {
     if (typeof message.method === 'string') {
       const event = { method: message.method, params: message.params };
       if (typeof message.id === 'string' || typeof message.id === 'number') {
-        void this.#answer(message.id, event).catch((error) => this.#terminate(error));
+        void this.#answer(message.id, { ...event, id: message.id }).catch((error) => this.#terminate(error));
       } else {
         this.#events.emit('notification', event);
       }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Context } from 'cordis';
-import { codexRuntimePlugin } from '@assistant/agent/cordis';
+import { codexRuntimePlugin } from '@fractalsynapse/agent/cordis';
 
 test('the Codex runtime composes the real App Server protocol and isolates work invocations', async (context) => {
   const root = new Context();

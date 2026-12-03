@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { Context } from 'cordis';
-import { AgentJournal, CapabilityRegistry, type AgentDefinition } from '@assistant/agent';
-import { runnerPlugin } from '@assistant/agent/cordis';
-import { SqliteInbox, SqliteJournalStorage } from '@assistant/agent/sqlite';
+import { AgentJournal, CapabilityRegistry, type AgentDefinition } from '@fractalsynapse/agent';
+import { runnerPlugin } from '@fractalsynapse/agent/cordis';
+import { SqliteInbox, SqliteJournalStorage } from '@fractalsynapse/agent/sqlite';
 
 const scope = 'clean-consumer-fixture';
 const storage = new SqliteJournalStorage('journal.sqlite');

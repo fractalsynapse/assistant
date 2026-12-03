@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { AppServer, signInWithDevice, type AppServerOptions } from '@assistant/agent/codex';
+import { AppServer, signInWithDevice, type AppServerOptions } from '@fractalsynapse/agent/codex';
 import type { WorkerProfile } from './profile.js';
 
 export async function appServerOptions(profile: WorkerProfile): Promise<AppServerOptions> {

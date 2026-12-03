@@ -113,11 +113,47 @@ speaker output, physical capture gated by the side button, interruption,
 and idle teardown through the desktop gateway. The experiment did not
 establish usage accounting or qualify the embedded executable's voice path.
 
+## Downstream qualification design
+
+Install the packed framework in a clean npm workspace for each host's
+pinned Cordis version. Record whether npm accepts the peer dependency and
+whether the installed declarations and runner execute under that version.
+In an isolated copy of the Platfolio kernel, pass work through its existing
+`createAgentWorker` entry point and the installed runner. Observe the host's
+scope, capability decision and commit. Adapt the installed App Server
+transport to the ArcNexus `AppServerPort` and exercise its actual harness.
+Check that the native activation still selects its assigned environment,
+scoped MCP binding, and read-only policy. Version or fixture changes require
+fresh evidence before claiming downstream support.
+
+### Downstream results
+
+On December 3, 2026, `node scripts/verify-downstream.mjs` installed the
+`@fractalsynapse/agent@0.1.0` tarball with strict peer resolution in two
+isolated npm workspaces. SHA-256 was
+`c1ec74d4faee39e6538c157fc6961704a5759fefd54f162c0a89ee4bdb5b076e`.
+Both workspaces compiled a strict TypeScript consumer and committed a
+versioned batch. The initial `Context.use` probe failed against Platfolio's
+Cordis version. The host's `Context.plugin` entry point compiled and ran
+under both pinned host versions.
+
+| Host | Cordis | Observed at the reference seam |
+| --- | --- | --- |
+| Platfolio `60d4564` | `4.0.0-rc.12` | Executed the actual kernel's `createAgentWorker`. The installed runner rejected an unlisted tool, used the admitted report capability under the project scope, and let the host record one commit. |
+| ArcNexus `ca3070f` | `4.0.0-rc.13` | Executed the actual `appServerHarnessPlugin` with the installed App Server transport. The captured activation used ArcNexus's assigned environment, exact MCP binding, read-only filesystem, disabled network, and native thread detach. |
+| Standalone consumer | `4.0.0-rc.14` | `node scripts/verify-consumer.mjs` installed the same tarball, compiled the public TypeScript declarations, processed one versioned input, and verified that a repeated scan performed no work. |
+
+Both host tests use isolated fixtures at the integration seams. They leave
+the reference checkouts and deployed services untouched. npm publication
+requires a publishing sign-in. On this host `npm whoami` returned HTTP 401.
+
 ## Shared App Server transport
 
 - `npm run check` passed with strict TypeScript and the first-party
   line-count and app dependency checks. The starter package uses
-  `@assistant/agent@0.0.0` as a provisional private workspace name.
+  `@assistant/agent@0.0.0` as a provisional private workspace name. The
+  maintainer selected `@fractalsynapse/agent` for npm. Keep that package
+  private in the workspace until release qualification.
 - `ASSISTANT_TEST_CODEX=/usr/lib/chatgpt/resources/codex npm test` passed
   nine tests under Node.js `24.23.0`. Eight use a scripted child process.
   The real child case started unsigned-in with an isolated profile and
@@ -253,4 +289,22 @@ required both. This was a parser check. Platfolio hosting stays deferred.
 GitHub workflow YAML and Bash blocks parsed successfully. The release
 workflow publishes from a reviewed `worker-v` GitHub Release and uses
 the Compose check both before publication and after pulling the returned
-digest. GitHub execution and Registry publication need separate evidence.
+digest. GitHub Actions built and passed the workspace and Compose checks
+for the draft review head `81c11f7b3651ce8b508ee75a8ec86873b703dde3`.
+The publication job did not run on the pull request event and waited for
+the maintainer's review and release.
+[Draft pull request](https://github.com/fractalsynapse/assistant/pull/1),
+[Passing GitHub run](https://github.com/fractalsynapse/assistant/actions/runs/47120914961)
+
+### Worker 0.1.0 release
+
+After maintainer approval, GitHub merged PR 1 as
+`23ca852dd59617d52f5d0133c4181f1a81b6c2c2`. The `worker-v0.1.0` release
+workflow published and pulled
+`ghcr.io/fractalsynapse/assistant-worker:0.1.0@sha256:5253525d76da808d759b71746d07dc8f7ccd469bdbaddcf3d58a8bb72cfaa01c`.
+The release job ran the Compose acceptance on the pulled image with the
+same two isolated profiles and exact persisted reply. The fixture
+remained offline and used a scripted App Server. The image is the worker
+release and Platfolio owns future deployment.
+[GitHub release](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.0),
+[Passing release run](https://github.com/fractalsynapse/assistant/actions/runs/47123435381)

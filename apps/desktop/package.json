@@ -1,0 +1,21 @@
+{
+  "name": "@assistant/desktop",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "start": "node dist/apps/desktop/src/main.js"
+  },
+  "dependencies": {
+    "@fractalsynapse/agent": "0.1.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "cordis": "4.0.0-rc.14",
+    "opusscript": "0.1.1",
+    "werift": "0.29.3"
+  }
+}

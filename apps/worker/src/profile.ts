@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import type { AgentDefinition } from '@assistant/agent';
+import type { AgentDefinition } from '@fractalsynapse/agent';
 
 export interface WorkerProfile {
   scope: string;

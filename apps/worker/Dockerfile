@@ -4,11 +4,12 @@ WORKDIR /opt/assistant
 COPY package.json package-lock.json ./
 COPY packages/agent/package.json packages/agent/tsconfig.json packages/agent/
 COPY apps/worker/package.json apps/worker/tsconfig.json apps/worker/
-RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY apps/desktop/package.json apps/desktop/
+RUN npm ci --workspace @fractalsynapse/agent --workspace @assistant/worker --include-workspace-root --ignore-scripts --no-audit --no-fund
 COPY packages/agent/src packages/agent/src
 COPY apps/worker/src apps/worker/src
 COPY plugins plugins
-RUN npm run build && npm prune --omit=dev --ignore-scripts --no-audit --no-fund
+RUN npm run build --workspace @fractalsynapse/agent --workspace @assistant/worker && npm prune --workspace @fractalsynapse/agent --workspace @assistant/worker --omit=dev --ignore-scripts --no-audit --no-fund
 
 FROM build AS upstream
 ADD --checksum=sha256:628681dd3826a32705e4ccbc79523a2f356e598f88b3080e1144fcb779c2db9f https://github.com/openai/codex/releases/download/rust-v0.171.0-alpha.13/codex-app-server-x86_64-unknown-linux-musl.tar.gz /tmp/codex.tar.gz
