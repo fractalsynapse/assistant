@@ -56,7 +56,8 @@ See [desktop setup and permissions](desktop.md#build-and-start-the-local-candida
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
 The current candidate passed the clean launch, browser settings, and
-[focused shortcut checks](desktop.md#settings-and-focused-shortcut-acceptance).
+[focused shortcut checks](desktop.md#settings-and-focused-shortcut-acceptance)
+and repeated the [combined partner simulation](desktop.md#rehearsal-after-local-desktop-acceptance).
 The preceding candidate passed
 [physical playback interruption](desktop.md#retire-interrupted-playback).
 The operator heard the old report stop and the new result play.
