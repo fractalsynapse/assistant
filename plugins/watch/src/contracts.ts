@@ -14,11 +14,19 @@ export interface WatchRequest {
   review?: { kind: 'architecture' | 'objective'; id: string; baseline: string };
 }
 
+export interface WatchReplyReceipt {
+  request: string;
+  operation: string;
+}
+
+export type WatchReplyRecovery = 'queued' | 'uncertain-open' | 'uncertain-moved';
+
 export interface WatchSnapshot {
   label: string;
   state: 'running' | 'waiting' | WatchOutcome;
   request?: WatchRequest;
   execution?: string;
+  replyReceipts?: readonly WatchReplyReceipt[];
 }
 
 export interface TimelinePoint { cursor: string; sequence: string }
@@ -45,7 +53,7 @@ export interface WatchNotice {
   key: string;
   source: string;
   label: string;
-  kind: WatchRequest['kind'] | WatchOutcome;
+  kind: WatchRequest['kind'] | WatchOutcome | `reply-${WatchReplyRecovery}`;
   text?: string;
   replyToken?: string;
   reviewToken?: string;

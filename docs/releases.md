@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`8b4ed18fecd36833480715244695e42de00242bb9f7153760f6f940e65755f5e`.
+`54ad62f9fbe509ae536739052e73496a548ca0caef1b7ee6f8ecf0a8f97c0197`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -55,14 +55,14 @@ local read-only tasks and uses bearer tokens for configured MCP services.
 See [desktop setup and permissions](desktop.md#build-and-start-the-local-candidate),
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
-The candidate passed offline launch in Debian 13 and exercised a spoken
-current-workflow watch and guarded reply with managed ChatGPT and loopback
-ArcNexus. See [start an ArcNexus watch by voice](desktop.md#start-an-arcnexus-watch-by-voice).
-A managed task on this staged executable also verified reads and kernel
-write denial under the desktop sandbox. See the
-[staged sandbox check](desktop.md#staged-candidate-sandbox-check).
-The [MCP authorization checks](desktop.md#staged-candidate-mcp-authorization-checks)
-verified denial after discovery and recovery when the fixture restored access.
+The candidate passed offline launch in Debian 13 and recovered a guarded
+Platfolio reply with managed ChatGPT and a loopback service after the app
+stopped before receiving the response. See
+[reply recovery after restart](desktop.md#recover-a-reply-interrupted-by-restart).
+The prior staged candidate verified the
+[spoken ArcNexus watch](desktop.md#start-an-arcnexus-watch-by-voice),
+[read-only sandbox](desktop.md#staged-candidate-sandbox-check), and
+[MCP authorization](desktop.md#staged-candidate-mcp-authorization-checks).
 The settings candidate restored a linked watch through the
 [operator service form](desktop.md#configured-operator-services).
 The [startup capture candidate](desktop.md#capture-during-connection-startup)

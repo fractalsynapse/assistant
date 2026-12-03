@@ -330,6 +330,9 @@ export class VoiceController {
       review: ' has a review waiting in the platform.' + (notice.reviewToken ? ' Say open the review to view it.' : ''),
       completed: ' finished.',
       failed: ' could not finish.',
+      'reply-queued': ' queued your reply.',
+      'reply-uncertain-open': ' still shows the question as open. I could not confirm your reply. Check the task in the platform.',
+      'reply-uncertain-moved': ' has moved on from the question. I could not confirm your reply. Check the task in the platform.',
     }[notice.kind];
     if (notice.replyToken) {
       const accepted = await this.#offerRemoteQuestion(notice.replyToken, notice.source + ' ' + notice.label + ' asks. ' + notice.text);
