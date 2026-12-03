@@ -153,6 +153,12 @@ For packaged acceptance, start a task that asks a question, complete an
 independent task, and answer the first question in the next hold. Require
 exactly those two tasks and the answer on the original request.
 
+Repeat at the review gateway. Withhold user transcript events during a
+hold for “open the review.” Confirm the attempted capture produces no
+review read or browser action, speaks the repeat prompt with capture off,
+and accepts the next hold in the same desktop process. The new hold must
+still verify the exact acknowledged review before opening its native page.
+
 On December 3, 2026, a generated spoken reply reached managed App Server
 v3 as a fragment without a final transcript or corroborating handoff.
 The prior controller cleared the capture silently. In a separate controlled
@@ -165,6 +171,29 @@ a task while a later fragment remains open. In a separate launch through the
 single-file candidate's default embedded App Server, a generated command
 completed one local task and delivered audio with capture closed. These
 checks used simulated audio devices and no live partner services.
+
+#### Review retry after missing speech
+
+On December 3, 2026, a development gateway at Assistant `4be70d4` ran
+the pinned Codex App Server 0.171.0-alpha.13 with managed ChatGPT,
+simulated F12 and audio, and local ArcNexus `ca3070f` backed by
+PostgreSQL 18.7. It reproduced a missed second hold during the
+replacement review announcement. The local WebRTC peer submitted 145
+capture frames. App Server emitted no user transcript for that hold.
+Assistant retired the peer, offered a repeat prompt, and made no review
+read. The trace covered local packet submission and App Server events.
+Audio delivery between those points remains unverified.
+
+In a separate run, a first hold also produced no transcript. A retry
+in the same process found and announced the replacement review. A
+transport fixture then withheld the user's transcript events on the next
+hold. The desktop spoke the repeat prompt with capture off, made no
+review read, and left the browser closed. A fresh hold in that same
+process used a corroborated user transcript, read the receipt once,
+and launched the exact native review URL once. Other traced runs opened
+the review on the immediate second hold without a process restart.
+The recovery path is verified under simulation. Intermittent missing
+transcripts remain possible.
 
 #### Late final between holds
 
