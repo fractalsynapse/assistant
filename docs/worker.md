@@ -56,6 +56,38 @@ that the file-based entry point accepts.
 | `agent.source`, `agent.capabilities` | `sqlite-inbox` and an array of registered capability names. Use an empty array for no capabilities. |
 | `codex.auth`, `codex.executable`, `codex.args`, `codex.home` | Required `chatgpt` auth. The optional executable and home paths must be absolute. Optional arguments are an array of strings. |
 
+### Configure a worker that uses lookup
+
+The published worker's default GPT-6.2-Sol catalog can finish an ordinary
+structured turn without forwarding declared tool calls. For a profile that
+uses `lookup`, generate the pinned direct-tool catalog from this repository.
+
+```sh
+node scripts/codex-task-catalog.mjs worker-task-models.json
+```
+
+Mount `./worker-task-models.json:/direct-models.json:ro` on the worker
+service and include `lookup` in the profile's `agent.capabilities`. Set
+the existing `codex` field to the following values.
+
+```json
+{
+  "auth": "chatgpt",
+  "args": [
+    "-c", "model=\"gpt-6.2-sol\"",
+    "-c", "model_catalog_json=\"/direct-models.json\"",
+    "-c", "web_search=\"disabled\""
+  ]
+}
+```
+
+The generator verifies the upstream catalog checksum and produces the
+same catalog used by the Linux desktop build. Keep the model catalog
+pinned to the worker's Codex version when upgrading. The published
+worker was exercised with the normal embedded App Server and this
+profile, and a trace confirmed the runner's batch restriction.
+[Managed capability rehearsal](foundation-evidence.md#managed-lookup-on-the-published-worker)
+
 ## Build and operate
 
 Build, sign in to a dedicated managed Codex profile, start the service, and
@@ -114,6 +146,16 @@ the exact reply, and verify the resumed run consumes it and creates one
 receipt. Restart again and check the saved run and receipt remain
 identical. This check uses one managed identity. See the
 [managed recovery result](foundation-evidence.md#managed-request-recovery-on-the-published-image).
+
+### Check interruption during managed work
+
+Use two disposable projects with distinct profiles and volumes. Start a
+live managed turn and observe `running` through `status` before stopping
+its service. Verify a clean exit, the same run queued, and no inbox receipt.
+Restart the original service and verify the same run commits once. Observe
+the second service throughout so its journal and request stay available.
+The [mixed-identity rehearsal](foundation-evidence.md#interrupt-a-managed-turn-alongside-a-second-profile)
+used one managed account and an offline scripted sibling.
 
 ## GitHub release and Platfolio handoff
 
