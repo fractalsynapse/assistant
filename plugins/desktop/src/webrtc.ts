@@ -14,7 +14,7 @@ export class VoicePeer {
   readonly #decoder: Opus;
   #interval: ReturnType<typeof setInterval> | undefined;
   #closed = false;
-  #playbackAllowed = false;
+  #playback: 'muted' | 'allowed' | 'interrupted' = 'muted';
   #sequence = 0;
   #timestamp = 0;
 
@@ -29,7 +29,7 @@ export class VoicePeer {
     this.#peer.addTrack(this.#track);
     this.#channel = this.#peer.createDataChannel('oai-events');
     this.#peer.onTrack.subscribe((track) => track.onReceiveRtp.subscribe((packet) => {
-      if (this.#closed || !this.#playbackAllowed) return;
+      if (this.#closed || this.#playback !== 'allowed') return;
       try {
         this.audio.play(this.#decoder.decode(packet.payload));
       } catch (error) {
@@ -66,12 +66,16 @@ export class VoicePeer {
     this.#interval.unref();
   }
 
+  get playbackInterrupted(): boolean {
+    return this.#playback === 'interrupted';
+  }
+
   allowPlayback(): void {
-    this.#playbackAllowed = true;
+    if (!this.playbackInterrupted) this.#playback = 'allowed';
   }
 
   interrupt(): void {
-    this.#playbackAllowed = false;
+    if (this.#playback === 'allowed') this.#playback = 'interrupted';
     this.audio.interrupt();
   }
 

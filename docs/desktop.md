@@ -186,8 +186,11 @@ green” to the original request, and the store recorded exactly two tasks.
 
 Buffer the first 100 ms of audible output before starting PipeWire playback.
 Capture keeps its low latency. An interruption discards queued output and
-stops the speaker stream immediately. Consecutive announcements share the
-same speaker stream while playback remains allowed. In the playback diagnostic,
+stops the speaker stream immediately. Keep the current voice session long
+enough to transcribe the interrupting hold. Use a fresh voice session for
+the next announcement so audio from the interrupted report cannot resume.
+Consecutive announcements that have not been interrupted share the voice
+session. In the playback diagnostic,
 the live packet stream had gaps up to 66 ms and the operator heard garbling.
 A fully buffered sample from the same voice sounded clear.
 
@@ -196,7 +199,10 @@ decoded PCM in arrival order and drain it as the pipe becomes writable.
 Under sustained backpressure, discard the oldest queued audio to keep
 playback current. Interruption clears the application queue and closes the
 PipeWire stream. Test a stalled output pipe, ordered recovery, the queue
-limit, and a new announcement after interruption.
+limit, and a new announcement after interruption. At the desktop voice
+gateway, verify that speech during the hold still reaches the current
+session. Require the next announcement to use a new session while delayed
+audio from the interrupted session stays inaudible.
 
 When several tasks change while an announcement is being submitted, keep
 the pending outcomes available. After the speech transport accepts one
@@ -1200,13 +1206,30 @@ The same staged executable completed a standalone spoken “done” task.
 In a separate two-hold sequence, the desktop completed a spoken report
 request, started playback with capture off, then stopped playback during
 the next physical F12 hold. Capture remained active until release. The
-next hold produced one new task with result `done`, and the desktop sent
-the result to playback with capture off. Process inspection before playback
-showed the embedded Codex companion and the shortcut helper as children.
+next hold produced one new task with result `done`. The operator heard the
+original report restart after the second hold and then cut out. They did not
+hear the new result. Process inspection before playback showed the embedded
+Codex companion and the shortcut helper as children.
 
 A separate launch through the packaged settings gateway used a shortcut
 portal fixture. It registered F12 on a fresh profile, saved F9, and requested
 F9 again after restart. Capture stayed off for the full settings check.
+
+#### Retire interrupted playback
+
+A loopback WebRTC regression reproduced the old report restart. The old
+peer's delayed PCM reached playback as soon as the next announcement
+reopened the peer. With the fix, that peer still sent the held microphone
+audio. Before submitting the new announcement, the adapter stopped the
+old session and opened another. Delayed old PCM stayed muted, and the
+new peer reached the speaker.
+
+Staged executable
+`e7680682897e54cb24e0c2c2abc767bf7560c36a5d676ae452c4db1d17d150ed`
+passed offline Debian 13 launch. With managed Codex, private PipeWire,
+generated speech, and simulated F12, it stopped playback during the second
+hold and completed the separate task returning `done`. This replay verified
+dispatch. The listening check verifies which announcement reaches the speaker.
 
 ### Concurrent announcement acceptance
 

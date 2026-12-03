@@ -64,7 +64,13 @@ export class RealtimeVoice implements VoiceLink {
 
   async speak(text: string, current: () => boolean = () => true): Promise<void> {
     await this.prepare();
-    if (!current() || !this.#threadId) return;
+    if (this.#peer?.playbackInterrupted) {
+      if (!current() || this.#held) return;
+      // The next announcement must not reopen the interrupted peer's output.
+      await this.close();
+      await this.prepare();
+    }
+    if (!current() || this.#held || !this.#threadId) return;
     this.#peer?.allowPlayback();
     await this.server.request('thread/realtime/appendSpeech', {
       threadId: this.#threadId,
