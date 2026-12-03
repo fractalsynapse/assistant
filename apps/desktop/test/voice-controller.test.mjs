@@ -44,7 +44,7 @@ test('an interrupted capture closes the microphone and never dispatches the part
   const controller = new VoiceController({ list: () => [], start: (text) => commands.push(text) }, {
     prepare: async () => {}, hold() {}, interrupt() {},
   }, { capture: () => () => { captureClosed = true; } }, {
-    enabled: () => true, greeting: () => false, microphone() {}, failure: (error) => { throw error; },
+    enabled: () => true, microphone() {}, failure: (error) => { throw error; },
   });
   controller.press();
   controller.transcript('start a task to say ready', 'final');
@@ -82,7 +82,6 @@ test('speech interrupts playback and a reply binds to the question heard at pres
     interrupt() {},
   }, {
     enabled: () => true,
-    greeting: () => false,
     microphone: () => {},
     failure: (error) => { throw error; },
   });
@@ -102,7 +101,7 @@ test('speech interrupts playback and a reply binds to the question heard at pres
   await controller.pause();
 });
 
-test('steady fan noise permits a greeting and speech still interrupts it', async () => {
+test('holding the shortcut stays quiet and speech can still interrupt playback', async () => {
   let capture;
   let interruptions = 0;
   const spoken = [];
@@ -113,10 +112,10 @@ test('steady fan noise permits a greeting and speech still interrupts it', async
     speak: async (text, current) => { if (current()) spoken.push(text); },
     interrupt() { interruptions++; }, close: async () => {},
   }, { capture(receive) { capture = receive; return () => {}; } }, {
-    enabled: () => true, greeting: () => true, microphone() {}, failure: (error) => { throw error; },
+    enabled: () => true, microphone() {}, failure: (error) => { throw error; },
   });
   controller.press();
-  assert.deepEqual(spoken, ['How can I help?']);
+  assert.deepEqual(spoken, []);
   for (let frameNumber = 0; frameNumber < 18; frameNumber++) {
     const frame = pcmFrame((index) => {
       const time = (frameNumber * 960 + index) / 48000;
@@ -143,7 +142,7 @@ test('an exact voice handoff dispatches user words once and a conflicting handof
   const controller = new VoiceController({ list: () => [], start: (text) => commands.push(text) }, {
     prepare: async () => {}, hold() {}, interrupt() {}, speak: async () => {}, close: async () => {},
   }, { capture: () => () => {} }, {
-    enabled: () => true, greeting: () => false, microphone() {}, failure: (error) => { throw error; },
+    enabled: () => true, microphone() {}, failure: (error) => { throw error; },
   });
   for (const [handoff, final, expected] of [
     [undefined, undefined, []],
@@ -203,7 +202,7 @@ test('a spoken remote reply names its intent and retains the offered gate at sho
     prepare: async () => {}, hold() {},
     speak: async (text, current) => { if (!current || current()) spoken.push(text); },
   }, { capture: () => () => {} }, {
-    enabled: () => true, greeting: () => false, microphone() {}, failure: (error) => { throw error; },
+    enabled: () => true, microphone() {}, failure: (error) => { throw error; },
   }, watches);
   controller.taskChanged();
   await delay(0);
@@ -236,7 +235,7 @@ test('an explicit handoff opens the exact review captured at shortcut press', as
   const controller = new VoiceController({ list: () => [] }, {
     prepare: async () => {}, hold() {}, speak: async () => {},
   }, { capture: () => () => {} }, {
-    enabled: () => true, greeting: () => false, microphone() {}, failure: (error) => { throw error; },
+    enabled: () => true, microphone() {}, failure: (error) => { throw error; },
     async openReview(url) { opened.push(url); },
   }, watches);
   controller.press();

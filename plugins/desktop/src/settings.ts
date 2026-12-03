@@ -10,12 +10,11 @@ export interface DesktopSettings {
   voice: typeof voices[number];
   persona: string;
   paused: boolean;
-  greeting: boolean;
   watchMinutes: number;
 }
 
 const defaults: DesktopSettings = {
-  shortcut: defaultShortcut, voice: 'default', persona: 'Brief, clear and calm.', paused: false, greeting: true, watchMinutes: 5,
+  shortcut: defaultShortcut, voice: 'default', persona: 'Brief, clear and calm.', paused: false, watchMinutes: 5,
 };
 
 export class SettingsStore {
@@ -26,7 +25,10 @@ export class SettingsStore {
   static async open(path: string): Promise<SettingsStore> {
     try {
       const saved: unknown = JSON.parse(await readFile(path, 'utf8'));
-      if (isRecord(saved)) delete saved.button;
+      if (isRecord(saved)) {
+        delete saved.button;
+        delete saved.greeting;
+      }
       return new SettingsStore(path, parseSettings(saved));
     } catch (error) {
       if (!isRecord(error) || error.code !== 'ENOENT') throw error;
@@ -64,14 +66,14 @@ function parseSettings(input: unknown): DesktopSettings {
   if (!isRecord(input) || Object.keys(input).some((key) => !Object.hasOwn(defaults, key))) {
     throw new InvalidDesktopSettings('Invalid settings');
   }
-  const { shortcut, voice, persona, paused, greeting, watchMinutes } = { ...defaults, ...input };
+  const { shortcut, voice, persona, paused, watchMinutes } = { ...defaults, ...input };
   const binding = shortcutBinding(shortcut);
   if (!binding ||
       typeof voice !== 'string' || !voices.some((name) => name === voice) ||
       typeof persona !== 'string' || persona.length > 500 ||
-      typeof paused !== 'boolean' || typeof greeting !== 'boolean' || typeof watchMinutes !== 'number' ||
+      typeof paused !== 'boolean' || typeof watchMinutes !== 'number' ||
       !Number.isInteger(watchMinutes) || watchMinutes < 1 || watchMinutes > 60) {
     throw new InvalidDesktopSettings('Choose a supported shortcut, voice and persona');
   }
-  return { shortcut: binding.display, voice: voice as DesktopSettings['voice'], persona, paused, greeting, watchMinutes };
+  return { shortcut: binding.display, voice: voice as DesktopSettings['voice'], persona, paused, watchMinutes };
 }

@@ -116,7 +116,7 @@ See [Phase 1 acceptance](checklist.md#phase-1-shared-foundation).
    around the qualified Codex asset. Route model output through the
    coordinator and typed capabilities for starting, checking, and answering
    local tasks.
-2. Deliver hold-to-talk, optional greeting and interruption, mic-off
+2. Deliver hold-to-talk, interruption of active task playback, mic-off
    announcements, and release and idle behavior. Run two local tasks and
    handle a question on one while the other continues. Show task or voice
    connection failures and recover or report Interrupted after restart.
