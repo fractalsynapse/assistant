@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`a203a5809139f85901be3ed734076b9c21ff068f318ea46400d4460e65f12bd8`.
+`045fa0b8ec5553bdc2797ffc334dd34a4ac2280b8e6c4eb3b81ec483c357510b`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -55,9 +55,11 @@ local read-only tasks and uses bearer tokens for configured MCP services.
 See [desktop setup and permissions](desktop.md#build-and-start-the-local-candidate),
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
-The candidate passed offline launch in Debian 13 and completed a generated
-command with its embedded App Server. Its
-[startup capture and release behavior](desktop.md#capture-during-connection-startup)
+The candidate passed offline launch in Debian 13 and restored a linked watch
+against a simulated ArcNexus operator endpoint through the normal settings
+gateway. See [configured operator services](desktop.md#configured-operator-services).
+The previous candidate completed a generated command with its embedded App
+Server. Its [startup capture and release behavior](desktop.md#capture-during-connection-startup)
 passed over loopback WebRTC and a managed voice test with delayed signaling.
 The previous [incomplete transcript recovery candidate](desktop.md#incomplete-transcript-recovery)
 passed managed voice testing with injected transcript loss.
@@ -65,7 +67,7 @@ The [concurrent announcement candidate](desktop.md#concurrent-announcement-accep
 verified queued speech submission. The [disconnect candidate](desktop.md#disconnect-and-credential-cleanup-acceptance)
 qualified simulated token cleanup. The
 [audio candidate](desktop.md#playback-and-interruption-acceptance) qualified
-generated-speech interruption. The current reproducible binary passed the
+generated-speech interruption. The startup capture candidate passed the
 [packaged combined simulation](desktop.md#packaged-combined-simulation)
 with managed Codex, generated speech, and loopback services. Physical playback
 clarity, live ArcNexus and Platfolio checks, and GitHub publication remain

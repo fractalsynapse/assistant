@@ -123,9 +123,14 @@ function updateConnections(remote) {
   field('connections').hidden = !remote.connections.length && !remote.watches.length;
   const connections = field('connection');
   const selected = connections.value;
-  connections.replaceChildren(...remote.connections.map(({ id, scope, unavailable }) =>
-    new Option(unavailable ? scope + ' (inactive)' : scope, id)));
+  connections.replaceChildren(...remote.connections.map(({ id, scope, origin, mcp, unavailable }) => {
+    const label = mcp ? scope + ' · ' + new URL(origin).host : scope;
+    const option = new Option(unavailable ? label + ' (inactive)' : label, id);
+    option.dataset.mcp = mcp ? 'true' : 'false';
+    return option;
+  }));
   if (remote.connections.some(({ id }) => id === selected)) connections.value = selected;
+  updateDisconnect();
   field('watch').hidden = !remote.connections.length;
   field('watches').replaceChildren(...remote.watches.map(({ source, label, status }) => {
     const item = document.createElement('li');
@@ -133,6 +138,10 @@ function updateConnections(remote) {
     return item;
   }));
 }
+function updateDisconnect() {
+  field('disconnect').hidden = field('connection').selectedOptions[0]?.dataset.mcp === 'true';
+}
+field('connection').addEventListener('change', updateDisconnect);
 function report(error) { field('message').textContent = error.message; }
 async function load() {
   const settings = await request('/api/settings', 'GET');

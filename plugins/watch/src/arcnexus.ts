@@ -1,3 +1,4 @@
+import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { isRecord } from '../../codex/src/protocol.js';
 import { useMcpClient } from '../../mcp/src/client.js';
 import type { TimelinePoint, WatchAdapter, WatchRequest, WatchSnapshot } from './contracts.js';
@@ -8,6 +9,16 @@ const workflowLabels = new Map([
   ['task_plan', 'Plan'], ['task_run', 'Run'], ['architecture_update', 'Architect'], ['refine', 'Refine'],
 ]);
 
+const projectPattern = /^[a-z0-9_-][a-z0-9._-]{0,127}$/i;
+
+type OperatorAccess = (signal: AbortSignal,
+  action: (client: Client, signal: AbortSignal) => Promise<unknown>) => Promise<unknown>;
+
+export function operatorProject(url: URL): string | undefined {
+  const scope = /^\/projects\/([^/]+)\/mcp$/.exec(url.pathname)?.[1];
+  if (scope && projectPattern.test(scope)) return scope;
+}
+
 export class ArcNexusWatch implements WatchAdapter {
   readonly source = 'ArcNexus';
   readonly follow?: NonNullable<WatchAdapter['follow']>;
@@ -15,13 +26,15 @@ export class ArcNexusWatch implements WatchAdapter {
   readonly reviewLink?: NonNullable<WatchAdapter['reviewLink']>;
   readonly #endpoint: URL;
   readonly #http: typeof fetch;
+  readonly #operator: OperatorAccess | undefined;
 
-  constructor(origin: string, readonly scope: string, private readonly credential: Credential,
-              options: { fetch?: typeof fetch; feedOrigin?: string; webOrigin?: string } = {}) {
-    if (!/^[a-z0-9_-][a-z0-9._-]{0,127}$/i.test(scope)) throw new Error('Invalid ArcNexus project');
+  constructor(origin: string, readonly scope: string, private readonly credential: Credential | undefined,
+              options: { fetch?: typeof fetch; feedOrigin?: string; webOrigin?: string; operator?: OperatorAccess } = {}) {
+    if (!projectPattern.test(scope)) throw new Error('Invalid ArcNexus project');
+    this.#operator = options.operator;
     this.#endpoint = new URL('/projects/' + encodeURIComponent(scope) + '/mcp', trustedOrigin(origin));
     this.#http = options.fetch ?? fetch;
-    if (options.feedOrigin) {
+    if (options.feedOrigin && credential) {
       const feed = new ArcNexusFeed(trustedOrigin(options.feedOrigin), scope, credential, this.#http);
       this.follow = feed.follow.bind(feed);
       this.timeline = (execution, cursor, receive, signal) => this.#timeline(feed, execution, cursor, receive, signal);
@@ -82,12 +95,20 @@ export class ArcNexusWatch implements WatchAdapter {
   async #call(tool: 'read_workflow' | 'answer_workflow' | 'read_architecture_proposal' | 'read_execution_timeline',
               args: Record<string, unknown>, cancellation: AbortSignal): Promise<unknown> {
     const signal = readSignal(cancellation);
-    const bearer = await authorization(this.credential, signal);
-    return useMcpClient(this.#endpoint, bearer, signal, this.#http, async (client) => {
-      const result = await client.callTool({ name: tool, arguments: args }, undefined, { signal });
+    const call = async (client: Client, active: AbortSignal) => {
+      const result = await client.callTool({ name: tool, arguments: args }, undefined, { signal: active });
       if (result.isError) throw new Error('ArcNexus operation unavailable');
       return result.structuredContent;
-    });
+    };
+    if (this.#operator) {
+      return this.#operator(signal, (client, active) => {
+        if (client.getServerVersion()?.name !== 'arcnexus-operator') throw new Error('Expected ArcNexus operator MCP');
+        return call(client, active);
+      });
+    }
+    if (!this.credential) throw new Error('ArcNexus operator credential unavailable');
+    const bearer = await authorization(this.credential, signal);
+    return useMcpClient(this.#endpoint, bearer, signal, this.#http, (client) => call(client, signal));
   }
 }
 

@@ -5,19 +5,24 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { Context } from 'cordis';
+import { mcpPlugin } from '../dist/plugins/mcp/src/plugin.js';
 import { watchPlugin } from '../dist/plugins/watch/src/plugin.js';
 import { SettingsStore } from '../dist/plugins/desktop/src/settings.js';
 import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
 
 async function gateway(t, dir, options) {
   const root = new Context();
-  await root.use(watchPlugin, { path: join(dir, 'watch.sqlite'), ...options });
+  if (options.mcpOptions) {
+    await root.use(mcpPlugin, { path: join(dir, 'mcp.sqlite'), ...options.mcpOptions });
+  }
+  const mcp = options.mcpOptions && root.desktopMcp;
+  await root.use(watchPlugin, { path: join(dir, 'watch.sqlite'), ...options, mcp });
   const watch = root.desktopWatches;
   let closed = false;
   const settings = await SettingsStore.open(join(dir, 'settings.json'));
   const page = await serveSettings(settings, {
     status: () => ({ account: 'signed-in', microphone: 'Off', voice: 'Idle' }),
-    change() {}, signIn: async () => {}, signOut: async () => {}, remote: watch,
+    change() {}, signIn: async () => {}, signOut: async () => {}, remote: watch, mcp,
   });
   const url = new URL(page.url);
   const authorization = 'Bearer ' + url.hash.slice(1);
@@ -71,6 +76,99 @@ test('Cordis watch service is configured through the protected settings gateway'
   assert.equal((await request('/api/disconnect', { connection })).status, 200);
   assert.equal(secrets.size, 0);
   assert.equal(watch.notice, undefined);
+});
+
+test('an operator MCP service provides an exact revocable watch through ordinary settings', { timeout: 6000 }, async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-operator-mcp-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const secrets = new Map();
+  const receipt = '719893e0-90f6-4d69-af00-04281832eba9';
+  const wrongReceipt = '719893e0-90f6-4d69-af00-04281832eba8';
+  const readStarted = Promise.withResolvers();
+  const paths = new Map([
+    ['https://operator.example/projects/example/mcp', { token: 'operator-token', name: 'arcnexus-operator' }],
+    ['https://sibling.example/projects/sibling/mcp', { token: 'sibling-token', name: 'arcnexus-operator' }],
+    ['https://unrelated.example/projects/custom/mcp', { token: 'unrelated-token', name: 'plain-mcp-server' }],
+    ['https://guide.example/mcp', { token: 'guide-token', name: 'guide' }],
+  ]);
+  let interruptRead = false;
+  const mcpOptions = {
+    vault: {
+      async get(key) { return secrets.get(key); },
+      async set(key, value) { secrets.set(key, value); },
+      async clear(key) { secrets.delete(key); },
+    },
+    async http(input, options) {
+      const url = new URL(input instanceof Request ? input.url : input);
+      const fixture = paths.get(url.href);
+      assert.ok(fixture);
+      assert.equal(new Headers(options.headers).get('authorization'), 'Bearer ' + fixture.token);
+      if (options.method === 'GET') return new Response(null, { status: 405 });
+      const req = JSON.parse(options.body);
+      const send = (result) => Response.json({ jsonrpc: '2.0', id: req.id, result });
+      if (req.method === 'initialize') return send({
+        protocolVersion: req.params.protocolVersion, capabilities: { tools: {} },
+        serverInfo: { name: fixture.name, version: '1' },
+      });
+      if (req.method === 'notifications/initialized') return new Response(null, { status: 202 });
+      assert.equal(fixture.name, 'arcnexus-operator');
+      assert.equal(req.method, 'tools/call');
+      assert.equal(req.params.name, 'read_workflow');
+      if (req.params.arguments.id !== receipt) return send({ isError: true, content: [] });
+      if (interruptRead && fixture.token === 'operator-token') {
+        readStarted.resolve(options.signal);
+        await new Promise((_, reject) => {
+          if (options.signal.aborted) reject(options.signal.reason);
+          else options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+        });
+      }
+      return send({ content: [], structuredContent: { id: receipt, request: { command: 'task_run' }, state: 'running' } });
+    },
+  };
+
+  let current = await gateway(t, dir, { mcpOptions });
+  async function post(route, body, status = 200) {
+    const response = await current.request(route, body);
+    assert.equal(response.status, status);
+    const payload = await response.json();
+    for (const { token } of paths.values()) assert.ok(!JSON.stringify(payload).includes(token));
+    return payload;
+  }
+  async function add(url) {
+    return post('/api/mcp-services', { url, token: paths.get(url).token, instructions: 'Fixture service' });
+  }
+
+  for (const url of paths.keys()) await add(url);
+  const [operator, sibling, unrelated] = current.watch.status().connections;
+  assert.equal(current.watch.status().connections.length, 3);
+  assert.equal(operator.scope, 'example');
+  assert.equal(operator.mcp, true);
+  assert.equal(secrets.size, 4);
+  await post('/api/watches', { connection: unrelated.id, task: receipt }, 400);
+  await post('/api/watches', { connection: operator.id, task: wrongReceipt }, 400);
+  assert.equal(current.watch.list().length, 0);
+  await post('/api/watches', { connection: operator.id, task: receipt });
+  await post('/api/watches', { connection: sibling.id, task: receipt });
+  await current.close();
+  current = await gateway(t, dir, { mcpOptions });
+  await current.watch.resume();
+  assert.deepEqual(current.watch.list().map(({ identity, status }) => [identity.connection, status]),
+    [[operator.id, 'running'], [sibling.id, 'running']]);
+
+  interruptRead = true;
+  const refreshing = current.watch.resume();
+  const signal = await readStarted.promise;
+  await post('/api/mcp-services/remove', { id: operator.id });
+  await refreshing;
+  assert.equal(signal.aborted, true);
+  assert.equal(secrets.has(operator.id), false);
+  assert.deepEqual(current.watch.list().map(({ status }) => status), ['unavailable', 'running']);
+  assert.equal(current.watch.status().connections.some(({ id }) => id === operator.id), false);
+  interruptRead = false;
+  const restored = await add('https://operator.example/projects/example/mcp');
+  const replacement = restored.mcp.find(({ url }) => url === 'https://operator.example/projects/example/mcp');
+  assert.notEqual(replacement.id, operator.id);
+  assert.equal(current.watch.list().some(({ identity }) => identity.connection === replacement.id), false);
 });
 
 test('disconnect cancels a guarded reply and retries keyring cleanup after restart', { timeout: 6000 }, async (t) => {

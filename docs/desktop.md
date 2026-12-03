@@ -159,6 +159,36 @@ and a remote terminal event in the same burst.
 
 ## Remote watch acceptance design
 
+### Configured operator services
+
+An ArcNexus operator endpoint added through **MCP services** is available
+in the watch picker under its project scope. Use the exact workflow receipt
+ID. The watch adapter verifies the MCP operator identity and receipt before
+creating the watch. It borrows the saved token and sends it only to the
+configured endpoint. This setup polls for changes and leaves feed and native
+review origins to separately qualified connector setup. Removing the MCP
+service disables its watches immediately. Re-adding the same URL creates a
+new identity that cannot inherit old watches or pending replies.
+
+Use an authorized settings gateway to add two simulated operator endpoints
+and one ordinary MCP service. Verify the original three-field service form
+exposes the operator entries in the watch picker. Reject an incorrect
+operator identity and an unreadable receipt before creating a watch. Confirm
+an exact receipt appears after restart, then remove its service, interrupt
+any pending work, and verify the second operator remains available. Re-add
+the first URL and require a new watch for it.
+
+On December 3, 2026, the standalone Linux candidate
+`045fa0b8ec5553bdc2797ffc334dd34a4ac2280b8e6c4eb3b81ec483c357510b`
+passed this path through the settings gateway, an isolated Secret Service
+session, and a loopback operator server. It rejected a foreign MCP server
+identity before saving the receipt, restored the watched receipt across
+restart, and kept the old watch disabled after service replacement. The
+gateway integration tests also canceled an in-flight read on removal and
+kept a sibling scope active.
+
+### Monitor and adapter contracts
+
 The monitor stores connection, scope, and task identities independently of
 the gateway. A connector returns the authorized task's current state and
 any active input request. A task failure, completion, or new request is

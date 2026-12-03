@@ -52,11 +52,12 @@ async function main(): Promise<void> {
     const workspace = resolve(values.workspace ?? process.cwd());
     const settings = await SettingsStore.open(join(directory, 'settings.json'));
     const report = (error: Error) => console.error('Assistant:', error.message);
+    await root.use(mcpPlugin, { path: join(directory, 'mcp.sqlite') });
     await root.use(watchPlugin, {
       path: join(directory, 'watches.sqlite'), cadenceMs: () => settings.current.watchMinutes * 60_000,
+      mcp: root.desktopMcp,
       failed: () => report(new Error('Watch reconciliation failed')),
     });
-    await root.use(mcpPlugin, { path: join(directory, 'mcp.sqlite') });
     await root.use(desktopPlugin, {
       stateDirectory: directory, workspace, settings, taskProfile,
       registerShortcut: !values.doctor && !values.announce,
