@@ -123,15 +123,16 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
     { kind: 'finish', text: 'The guide is verified.' },
   ];
   const resultFromCodex = await runDesktopTask({ async run(params, { observe }) {
-    assert.equal(params.threadId, 'task-thread');
+    assert.equal(params.threadId, 'conversation-thread');
     assert.ok(params.outputSchema);
+    assert.equal(params.collaborationMode.settings.developer_instructions, taskInstructions(task));
     const decision = decisions.shift();
     const input = params.input[0].text;
     if (decision.kind === 'call') assert.match(input, /find_guide/);
     if (decision.kind === 'finish') assert.match(input, /The guide is verified/);
     observe({ method: 'item/completed', params: { item: { type: 'agentMessage', text: JSON.stringify(decision) } } });
     return { status: 'completed' };
-  } }, { threadId: 'task-thread', model: 'fixture', text: 'Find the release guide.', signal, mcp: task });
+  } }, { threadId: 'conversation-thread', model: 'fixture', text: 'Find the release guide.', signal, mcp: task });
   assert.deepEqual(resultFromCodex, { status: 'completed', detail: 'The guide is verified.' });
   assert.equal(calls, 2);
 
@@ -152,4 +153,11 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   assert.deepEqual(service.list(), []);
   await assert.rejects(invoke('find_guide', { query: 'release' }));
   assert.equal(calls, 2);
+
+  await runDesktopTask({ async run(params) {
+    assert.equal(params.threadId, 'conversation-thread');
+    assert.equal(params.outputSchema, undefined);
+    assert.equal(params.collaborationMode.settings.developer_instructions, taskInstructions());
+    return { status: 'completed' };
+  } }, { threadId: 'conversation-thread', model: 'fixture', text: 'Check the guide again.', signal });
 });
