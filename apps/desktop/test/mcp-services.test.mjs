@@ -12,20 +12,27 @@ import { SettingsStore } from '../dist/plugins/desktop/src/settings.js';
 import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
 import { runDesktopTask, taskInstructions } from '../dist/plugins/desktop/src/task-execution.js';
 
-test('settings connects and removes token-scoped MCP services, and tasks use only admitted tools', async (context) => {
+test('settings connects and removes token-scoped MCP services, and tasks use only admitted tools', { timeout: 10000 }, async (context) => {
   const dir = await mkdtemp(join(tmpdir(), 'assistant-mcp-'));
   context.after(() => rm(dir, { recursive: true, force: true }));
   const credential = 'fixture-' + randomUUID();
   const restricted = 'restricted-' + randomUUID();
+  const siblingToken = 'sibling-' + randomUUID();
+  const callStarted = Promise.withResolvers();
+  const callClosed = Promise.withResolvers();
+  let hold = false;
+  let siblingCalls = 0;
   let requests = 0;
   let unauthorized = 0;
   let denied = 0;
   let calls = 0;
   const server = createServer(async (req, res) => {
-    assert.equal(req.url, '/example/mcp');
+    const sibling = req.url === '/sibling/mcp';
+    assert.ok(sibling || req.url === '/example/mcp');
     requests++;
     const authorization = req.headers.authorization;
-    if (authorization !== 'Bearer ' + credential && authorization !== 'Bearer ' + restricted) {
+    const admitted = sibling ? [siblingToken] : [credential, restricted];
+    if (!admitted.some((token) => authorization === 'Bearer ' + token)) {
       unauthorized++;
       return res.writeHead(401).end();
     }
@@ -51,7 +58,16 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
       return res.writeHead(403).end();
     }
     assert.deepEqual(request.params, { name: 'find_guide', arguments: { query: 'release' } });
+    if (sibling) {
+      siblingCalls++;
+      return reply({ content: [{ type: 'text', text: 'The sibling guide is available.' }] });
+    }
     calls++;
+    if (hold) {
+      res.once('close', () => callClosed.resolve(!res.writableEnded));
+      callStarted.resolve();
+      return;
+    }
     return reply({ content: [{ type: 'text', text: 'The guide is verified. ' + credential }] });
   }).listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -148,11 +164,36 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   assert.equal(denied, 1);
   assert.equal(calls, 2);
 
+  secrets.set(id, credential);
+  const siblingUrl = new URL('/sibling/mcp', url).href;
+  const sibling = await request('/api/mcp-services', { ...input, url: siblingUrl, token: siblingToken });
+  assert.equal(sibling.status, 200);
+  const { mcp: [, other] } = await sibling.json();
+  const siblingTask = service.task(signal);
+  await siblingTask.invoke('assistant_mcp_list', { service: other.id });
+
+  hold = true;
+  const cancellation = assert.rejects(invoke('find_guide', { query: 'release' }));
+  await callStarted.promise;
   assert.equal((await request('/api/mcp-services/remove', { id })).status, 200);
-  assert.equal(secrets.size, 0);
-  assert.deepEqual(service.list(), []);
-  await assert.rejects(invoke('find_guide', { query: 'release' }));
-  assert.equal(calls, 2);
+  await cancellation;
+  assert.equal(await callClosed.promise, true);
+  assert.deepEqual([...secrets.keys()], [other.id]);
+  assert.deepEqual(service.list().map(({ id }) => id), [other.id]);
+  assert.equal(calls, 3);
+  const surviving = await siblingTask.invoke('assistant_mcp_call', {
+    service: other.id, tool: 'find_guide', arguments: { query: 'release' },
+  });
+  assert.match(JSON.stringify(surviving), /sibling guide is available/);
+  assert.equal(siblingCalls, 1);
+
+  const replacement = await request('/api/mcp-services', { ...input, token: restricted });
+  assert.equal(replacement.status, 200);
+  const { mcp: [, reconnected] } = await replacement.json();
+  assert.notEqual(reconnected.id, id);
+  const afterReconnect = requests;
+  await assert.rejects(invoke('find_guide', { query: 'release' }), /not connected/);
+  assert.equal(requests, afterReconnect);
 
   await runDesktopTask({ async run(params) {
     assert.equal(params.threadId, 'conversation-thread');
