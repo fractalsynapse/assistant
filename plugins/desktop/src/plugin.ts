@@ -67,6 +67,7 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
   const current = { voice: 'Idle', microphone: 'Off', shortcut: 'Inactive' };
   let playing = false;
   const account = new DesktopAccount(server, () => {
+    local.setConversationOwner(account.principal);
     if (!account.managed) void controller?.pause().catch(report);
     else controller?.taskChanged();
   });

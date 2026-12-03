@@ -18,6 +18,9 @@ export class LocalTaskStore {
         id TEXT PRIMARY KEY, label TEXT NOT NULL, status TEXT NOT NULL,
         created INTEGER NOT NULL, detail TEXT
       ) STRICT;
+      CREATE TABLE IF NOT EXISTS desktop_conversations (
+        scope TEXT PRIMARY KEY, thread_id TEXT NOT NULL
+      ) STRICT;
     `);
   }
 
@@ -39,6 +42,19 @@ export class LocalTaskStore {
 
   recover(): void {
     this.#database.exec("UPDATE desktop_tasks SET status='interrupted' WHERE status IN ('running','waiting')");
+  }
+
+  conversation(scope: string): string | undefined {
+    const id = this.#database.prepare('SELECT thread_id FROM desktop_conversations WHERE scope=?').get(scope)?.thread_id;
+    return typeof id === 'string' ? id : undefined;
+  }
+
+  rememberConversation(scope: string, threadId: string): void {
+    this.#database.prepare('INSERT INTO desktop_conversations (scope, thread_id) VALUES (?, ?)').run(scope, threadId);
+  }
+
+  forgetConversation(scope: string): void {
+    this.#database.prepare('DELETE FROM desktop_conversations WHERE scope=?').run(scope);
   }
 
   close(): void {

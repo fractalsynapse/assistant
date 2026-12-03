@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { AppServer } from '@fractalsynapse/agent/codex';
+import { taskInstructions } from '../dist/plugins/desktop/src/task-execution.js';
 import { LocalTasks } from '../dist/plugins/desktop/src/tasks.js';
 import { LocalTaskStore } from '../dist/plugins/desktop/src/task-store.js';
 
@@ -71,6 +72,7 @@ test('desktop tasks apply the packaged model catalog only to the read-only threa
   assert.deepEqual(requests, [{ method: 'thread/start', params: {
     cwd: directory, ephemeral: true, approvalPolicy: 'never', sandbox: 'read-only',
     model: profile.model, config: { model_catalog_json: profile.catalog, web_search: 'disabled' },
+    developerInstructions: taskInstructions(),
   } }]);
 });
 
@@ -88,4 +90,73 @@ test('startup interrupts abandoned local turns and preserves completed history',
   assert.deepEqual(current.list().map(({ id, status }) => [id, status]), [
     ['two', 'completed'], ['one', 'interrupted'],
   ]);
+});
+
+test('conversation turns resume for the same account and wait independently of background tasks', async (context) => {
+  const directory = await mkdtemp(join(tmpdir(), 'assistant-conversation-'));
+  context.after(() => rm(directory, { force: true, recursive: true }));
+  const path = join(directory, 'tasks.sqlite');
+  const requests = [];
+  async function open() {
+    let tasks;
+    const store = new LocalTaskStore(path);
+    const server = await AppServer.open({
+      executable: process.execPath, args: [fixture], environment: {}, cwd: directory,
+      clientInfo: { name: 'desktop_conversation_test', version: '0.0.0' },
+      onRequest: (message, signal) => tasks.request(message, signal),
+    });
+    const request = server.request.bind(server);
+    server.request = (method, params, signal) => {
+      if (method === 'thread/start' || method === 'thread/resume' || method === 'turn/start') {
+        requests.push({ method, params });
+      }
+      return request(method, params, signal);
+    };
+    tasks = new LocalTasks(server, store, directory, () => {});
+    return { tasks, async close() { await server.close(); await tasks.close(); store.close(); } };
+  }
+  const finish = (tasks, id) => until(() => tasks.list().find((row) => row.id === id && row.status === 'completed'));
+  const first = await open();
+  let original;
+  const resumptions = () => requests.filter(({ method }) => method === 'thread/resume').map(({ params }) => params.threadId);
+  try {
+    first.tasks.setConversationOwner('account-a');
+    const held = first.tasks.converse('ask for color');
+    const question = await until(() => first.tasks.question);
+    original = requests.find(({ method }) => method === 'turn/start').params.threadId;
+    assert.equal(requests[0].params.ephemeral, false);
+    const next = first.tasks.converse('continue the conversation');
+    const background = first.tasks.start('an independent task');
+    await finish(first.tasks, background);
+    assert.deepEqual(resumptions(), []);
+    assert.equal(question.taskId, held);
+    assert.equal(first.tasks.answer(question.token, 'green'), true);
+    await finish(first.tasks, next);
+    assert.deepEqual(resumptions(), [original]);
+  } finally {
+    await first.close();
+  }
+
+  const restored = await open();
+  try {
+    restored.tasks.setConversationOwner('account-b');
+    await finish(restored.tasks, restored.tasks.converse('a different account'));
+    assert.deepEqual(resumptions(), [original]);
+    restored.tasks.setConversationOwner('account-a');
+    await finish(restored.tasks, restored.tasks.converse('resume the original conversation'));
+    assert.deepEqual(resumptions(), [original, original]);
+    assert.equal(restored.tasks.newConversation(), true);
+    await finish(restored.tasks, restored.tasks.converse('fresh context'));
+    assert.deepEqual(resumptions(), [original, original]);
+
+    const held = restored.tasks.converse('ask for color');
+    const question = await until(() => restored.tasks.question);
+    const queued = restored.tasks.converse('answer on the old account');
+    restored.tasks.setConversationOwner('account-b');
+    assert.equal(restored.tasks.answer(question.token, 'green'), false);
+    await until(() => [held, queued].every((id) => restored.tasks.list().some((row) => row.id === id && row.status === 'interrupted')));
+    assert.ok(!requests.some(({ params }) => params.input?.[0]?.text === 'answer on the old account'));
+  } finally {
+    await restored.close();
+  }
 });

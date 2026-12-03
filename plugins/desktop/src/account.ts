@@ -12,6 +12,7 @@ export async function openBrowser(url: string): Promise<void> {
 export class DesktopAccount {
   #status = 'Checking';
   #managed = false;
+  #principal: string | undefined;
   #revision = 0;
   #reading: Promise<void> | undefined;
   #signingOut = false;
@@ -42,6 +43,8 @@ export class DesktopAccount {
     return this.#managed;
   }
 
+  get principal(): string | undefined { return this.#principal; }
+
   get loginUrl(): string | undefined { return this.#loginUrl; }
 
   refresh(): Promise<void> {
@@ -51,6 +54,7 @@ export class DesktopAccount {
       .then((value) => {
         if (revision !== this.#revision) return followLatest();
         const managed = isRecord(value) && isRecord(value.account) && value.account.type === 'chatgpt';
+        this.#principal = managed && typeof value.userId === 'string' && value.userId ? value.userId : undefined;
         if (managed) this.#loginUrl = undefined;
         this.#update(managed ? 'Signed in' : this.#loginUrl ? 'Finish sign-in in your browser' : 'Signed out', managed);
       }, (error: unknown) => {
@@ -112,6 +116,7 @@ export class DesktopAccount {
   }
 
   #update(status: string, managed: boolean): void {
+    if (!managed) this.#principal = undefined;
     this.#status = status;
     this.#managed = managed;
     this.change();

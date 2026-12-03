@@ -124,6 +124,11 @@ See [Phase 1 acceptance](checklist.md#phase-1-shared-foundation).
    and authentication. Store secrets through the OS credential adapter.
    Verify pause, resume, invalid settings, shortcut session loss, and sign-out. Ship
    a direct user-session run path and record OS permissions and dependencies.
+4. Route ordinary voice requests through a continuing Codex conversation
+   and keep explicit background tasks on their own threads. Bind the saved
+   conversation to the managed account and workspace. Verify a follow-up
+   after restart, a concurrent task and its exact reply, and a fresh
+   conversation without the previous thread context.
 
 See [Phase 2 acceptance](checklist.md#phase-2-local-voice-desktop).
 

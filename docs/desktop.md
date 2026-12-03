@@ -504,6 +504,23 @@ input prompt is pending. An explicit answer without a captured request
 prompts the user to wait for a question.
 Pause in settings to close the microphone gate and voice session.
 
+Ordinary requests share one Codex conversation in the current workspace,
+so a follow-up can refer to an earlier answer. Say “New conversation” to
+begin with fresh context. “Start a task” uses an independent thread, and its
+questions stay tied to that work. The desktop resumes the conversation for
+the same managed account and workspace when the Assistant restarts. If
+App Server cannot verify the account identity, ordinary requests run on
+separate task threads.
+Starting a fresh conversation updates the active reference. Existing Codex
+transcripts remain in the app's private Codex profile.
+
+Verify two consecutive voice turns that use shared context, a follow-up
+after restarting App Server, and an independent task that progresses while
+the conversation waits for input. Verify a different account and a new
+conversation both begin with fresh context. A request arriving while a
+conversation turn is running waits for that turn. Background tasks that
+need input use the exact task question request.
+
 #### Direct spoken requests
 
 In the physical test, the question “What is the capital of New York?”
@@ -519,8 +536,26 @@ accepted generated speech without a command prefix, ran one managed Codex
 task, and returned `Albany` in a private PipeWire run. Capture was off
 during playback. The operator then asked the same question on the staged
 executable using physical F12 and confirmed that the reply said “Albany”
-clearly through the headphones. Each ordinary request uses its own task
-context.
+clearly through the headphones. That candidate ran each ordinary request
+in its own task context.
+
+#### Continuing voice conversation
+
+The pinned Codex App Server probe resumed a persistent conversation after
+restart, recalled its original destination, and ran an independent task on
+a different thread. A gateway integration test held an exact question
+open while a background task completed. It then resumed the conversation
+after the matching reply. The test also covered account changes and a new
+conversation. The old account's active and queued utterances were retired.
+
+On December 3, 2026, staged Linux executable
+`1a6572d40d52bbec146a5a9a1cb1002a9aec2cda6d006be9ea8b62292a24379d`
+used managed Codex, a private PipeWire graph, simulated shortcut events,
+and generated speech. It saved one conversation reference for the request
+to remember “Blue Lantern.” After a desktop restart, a spoken follow-up
+recalled “Blue Lantern” from the same thread. The reply reached playback
+with capture closed. The physical voice acceptance for this change remains
+open.
 
 ### Add an MCP service
 
