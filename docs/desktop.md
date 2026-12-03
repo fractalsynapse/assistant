@@ -52,6 +52,10 @@ activations until the desktop reports release or the shortcut is rebound.
 The first hold starts capture once the shortcut is registered and the
 assistant is signed in and active. Releasing the key closes capture without
 changing the assistant's enabled setting.
+Release after a silent tap closes that capture without waiting for a
+transcript. The next hold can open capture immediately, including while the
+voice connection is still opening. Verify that the silent tap starts no
+work and that the next spoken command dispatches once.
 The keyboard-only test on GNOME 50.1 saw repeated activation and no release
 for Ctrl+Alt+Space. F9 delivered both activation and release in the same
 desktop session.
@@ -106,6 +110,22 @@ completed one Codex task and played its response with capture closed.
 The controlled delay test used the pinned companion and simulated input
 and output adapters. The single-file candidate separately passed a managed
 generated-command run using its default embedded App Server.
+
+#### Silent tap followed by a hold
+
+The preceding packaged candidate closed capture after a silent tap but
+ignored the immediate second hold while it waited for a transcript. The
+controller regression reproduced the sequence while the voice connection
+was still pending. It now drops the silent capture and preserves audio
+draining for a hold that contained speech.
+
+On December 3, 2026, staged executable
+`8fa5110ac749af302ecfc0dbca1c46c61e167d7b63df9e26043c4035ab71c28a`
+ran with managed Codex and an isolated PipeWire graph. The simulated
+second press opened an actual capture stream in 94 ms, including fixture
+delivery and graph observation. Generated speech started exactly one local
+task, which completed with `ready`. Release closed the capture stream.
+Physical shortcut timing and playback clarity remain open.
 
 ### Incomplete transcript recovery
 

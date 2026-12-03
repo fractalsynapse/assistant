@@ -99,8 +99,15 @@ export class VoiceController {
     if (!input || input.released) return;
     input.released = true;
     input.stopCapture?.();
-    this.state.microphone('Off');
     const pending = this.voice.hold(false);
+    if (!input.spoken && !input.parts.length && !input.partial.trim() && !input.handoff) {
+      // A silent hold sent no user audio. Allow the next press without a transcript wait.
+      this.#clear(input);
+      void pending?.catch(() => {});
+      void this.#announce();
+      return;
+    }
+    this.state.microphone('Off');
     const drained = () => {
       if (this.#input !== input) return;
       input.drained = true;
