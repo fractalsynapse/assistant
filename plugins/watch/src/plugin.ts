@@ -55,8 +55,10 @@ export class WatchService {
   list() { return this.#monitor.list(); }
   get notice() { return this.#monitor.notice; }
   get reply() { return this.#monitor.reply; }
+  get review() { return this.#monitor.review; }
   acknowledge(key: string) { return this.#monitor.acknowledge(key); }
   answer(token: string, text: string) { return this.#monitor.answer(token, text); }
+  reviewLink(token: string) { return this.#monitor.reviewLink(token); }
   resume() { return this.#monitor.resume(); }
   pause() { this.#monitor.pause(); }
   close() { this.#monitor.close(); }
@@ -70,12 +72,13 @@ export class WatchService {
     if (!isRecord(input) || (input.kind !== 'arcnexus' && input.kind !== 'platfolio') ||
         !requiredText(input.origin) || !requiredText(input.scope) || typeof input.credential !== 'string' ||
         !/^[\x21-\x7e]{1,4096}$/.test(input.credential) ||
-        (input.feedOrigin !== undefined && (input.kind !== 'arcnexus' || !requiredText(input.feedOrigin)))) {
+        ![input.feedOrigin, input.webOrigin].every((value) => value === undefined || (input.kind === 'arcnexus' && requiredText(value)))) {
       throw new InvalidWatchSettings('Enter a service origin, scope and scoped bearer credential');
     }
     const connection: WatchConnection = {
       id: randomUUID(), kind: input.kind, origin: input.origin, scope: input.scope,
       ...(typeof input.feedOrigin === 'string' ? { feedOrigin: input.feedOrigin } : {}),
+      ...(typeof input.webOrigin === 'string' ? { webOrigin: input.webOrigin } : {}),
     };
     let adapter: WatchAdapter;
     try {
@@ -127,6 +130,7 @@ export class WatchService {
     return new ArcNexusWatch(connection.origin, connection.scope, credential, {
       ...(this.options.http ? { fetch: this.options.http } : {}),
       ...(connection.feedOrigin ? { feedOrigin: connection.feedOrigin } : {}),
+      ...(connection.webOrigin ? { webOrigin: connection.webOrigin } : {}),
     });
   }
 }

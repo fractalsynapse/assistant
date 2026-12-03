@@ -15,12 +15,14 @@ export class DesktopAccount {
   #revision = 0;
   #reading: Promise<void> | undefined;
   #signingOut = false;
+  #loginUrl: string | undefined;
   readonly #stop: () => void;
   readonly #disconnect = () => this.#update('Unavailable', false);
 
-  constructor(private readonly server: AppServer, private readonly change: () => void) {
-    this.#stop = server.onNotification(({ method }) => {
+  constructor(private readonly server: AppServer, private readonly change: () => void, private readonly launch = openBrowser) {
+    this.#stop = server.onNotification(({ method, params }) => {
       if (!this.#signingOut && (method === 'account/updated' || method === 'account/login/completed')) {
+        if (method === 'account/login/completed' && isRecord(params) && params.success === false) this.#loginUrl = undefined;
         void this.refresh().catch(() => this.#update('Unavailable', false));
       }
     });
@@ -35,13 +37,18 @@ export class DesktopAccount {
     return this.#managed;
   }
 
+  get loginUrl(): string | undefined { return this.#loginUrl; }
+
   refresh(): Promise<void> {
     if (this.#reading) return this.#reading;
     const revision = ++this.#revision;
     const reading = this.server.request('account/read', { refreshToken: false }, AbortSignal.timeout(6000))
       .then((value) => {
         const managed = isRecord(value) && isRecord(value.account) && value.account.type === 'chatgpt';
-        if (revision === this.#revision) this.#update(managed ? 'Signed in' : 'Signed out', managed);
+        if (revision === this.#revision) {
+          if (managed) this.#loginUrl = undefined;
+          this.#update(managed ? 'Signed in' : this.#loginUrl ? 'Finish sign-in in your browser' : 'Signed out', managed);
+        }
       });
     this.#reading = reading;
     const clear = () => { if (this.#reading === reading) this.#reading = undefined; };
@@ -61,8 +68,9 @@ export class DesktopAccount {
       if (url.protocol !== 'https:' || (url.hostname !== 'auth.openai.com' && !url.hostname.endsWith('.openai.com'))) {
         throw new Error('Invalid ChatGPT sign-in URL');
       }
-      await openBrowser(url.href);
+      this.#loginUrl = url.href;
       this.#update('Finish sign-in in your browser', this.#managed);
+      void this.launch(url.href).catch(() => {});
     } catch (error) {
       this.#update('Sign-in unavailable', false);
       throw error;
@@ -73,6 +81,7 @@ export class DesktopAccount {
     if (this.#signingOut) return;
     ++this.#revision;
     this.#reading = undefined;
+    this.#loginUrl = undefined;
     this.#signingOut = true;
     this.#update('Signing out', false);
     try {

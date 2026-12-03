@@ -6,6 +6,7 @@ export class PlatfolioWatch implements WatchAdapter {
   readonly source = 'Platfolio';
   readonly scope: string;
   readonly #endpoint: URL;
+  #guarded = false;
 
   constructor(origin: string, site: string, private readonly credential: Credential, private readonly http = fetch) {
     this.#endpoint = new URL('/api/v1/support/reports', trustedOrigin(origin));
@@ -14,6 +15,35 @@ export class PlatfolioWatch implements WatchAdapter {
 
   async read(id: string, cancellation: AbortSignal): Promise<WatchSnapshot> {
     exactId(id);
+    return snapshot(await this.#report(id, cancellation), id, this.#guarded);
+  }
+
+  async answer(id: string, gate: string, text: string, cancellation: AbortSignal, operation: string): Promise<WatchSnapshot> {
+    if (!this.#guarded) throw new Error('Platfolio has not advertised the exact-question guard');
+    const url = new URL(this.#endpoint.href + '/' + exactId(id) + '/reply');
+    const input = { expectedQuestionId: exactId(gate), id: exactId(operation), message: text };
+    const signal = readSignal(cancellation);
+    const bearer = await authorization(this.credential, signal);
+    try {
+      const response = await this.http(url, {
+        method: 'POST', signal, redirect: 'error', body: JSON.stringify(input),
+        headers: { authorization: bearer, 'content-type': 'application/json', accept: 'application/json' },
+      });
+      if (response.ok) {
+        const body: unknown = await response.json();
+        if (isRecord(body) && body.id === id && body.site === this.scope && recorded(body, gate, operation, text)) {
+          return snapshot(body, id, true);
+        }
+      } else await response.body?.cancel();
+    } catch {
+      // The server may have committed the reply before its response was lost.
+    }
+    const latest = await this.#report(id, cancellation);
+    if (!recorded(latest, gate, operation, text)) throw new Error('Platfolio reply receipt unavailable');
+    return snapshot(latest, id, this.#guarded);
+  }
+
+  async #report(id: string, cancellation: AbortSignal): Promise<Record<string, unknown>> {
     const signal = readSignal(cancellation);
     const response = await this.http(this.#endpoint, {
       method: 'GET', signal, redirect: 'error',
@@ -27,11 +57,12 @@ export class PlatfolioWatch implements WatchAdapter {
     const reports = Array.isArray(body) ? body : [];
     const report = reports.find((item: unknown) => isRecord(item) && item.id === id && item.site === this.scope);
     if (!isRecord(report)) throw new Error('Expected exact report in the configured site');
-    return snapshot(report, id);
+    this.#guarded = response.headers.get('x-platfolio-support-reply-guard') === 'question-id-v1';
+    return report;
   }
 }
 
-function snapshot(report: Record<string, unknown>, id: string): WatchSnapshot {
+function snapshot(report: Record<string, unknown>, id: string, canAnswer: boolean): WatchSnapshot {
   const label = 'Support report ' + id.split('-')[0];
   switch (report.status) {
     case 'received':
@@ -39,14 +70,29 @@ function snapshot(report: Record<string, unknown>, id: string): WatchSnapshot {
     case 'proposed': return { label, state: 'running' };
     case 'closed': return { label, state: 'completed' };
     case 'needs-clarification': {
-      const history = Array.isArray(report.history) ? report.history : [];
-      const entry = [...history].reverse().find((item: unknown) => isRecord(item) &&
-        item.by === 'maintainer' && item.status === 'needs-clarification');
-      if (!isRecord(entry) || !requiredText(entry.id) || !requiredText(entry.message)) {
+      const entries = history(report);
+      const entry = clarificationBefore(entries, entries.length);
+      if (!entry || !requiredText(entry.id) || !requiredText(entry.message)) {
         throw new Error('Platfolio clarification is unavailable');
       }
-      return { label, state: 'waiting', request: { id: entry.id, kind: 'question', text: entry.message } };
+      return { label, state: 'waiting', request: { id: entry.id, kind: 'question', text: entry.message, canAnswer } };
     }
     default: throw new Error('Unsupported Platfolio support status');
   }
+}
+
+function recorded(report: Record<string, unknown>, gate: string, operation: string, text: string): boolean {
+  const entries = history(report);
+  const index = entries.findIndex((entry) => isRecord(entry) && entry.id === operation &&
+    entry.by === 'submitter' && entry.message === text && entry.status === 'under-review');
+  return index >= 0 && clarificationBefore(entries, index)?.id === gate;
+}
+
+function history(report: Record<string, unknown>): readonly unknown[] {
+  return Array.isArray(report.history) ? report.history : [];
+}
+
+function clarificationBefore(entries: readonly unknown[], before: number): Record<string, unknown> | undefined {
+  const transition = entries.slice(0, before).reverse().find((entry) => isRecord(entry) && entry.status !== undefined);
+  if (isRecord(transition) && transition.by === 'maintainer' && transition.status === 'needs-clarification') return transition;
 }

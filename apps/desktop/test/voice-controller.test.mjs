@@ -134,3 +134,31 @@ test('a spoken remote reply names its intent and retains the offered gate at but
   assert.equal(answers.length, 1);
   assert.match(spoken[2], /no longer current/);
 });
+
+test('an explicit handoff opens the exact review captured by the side-button gesture', async () => {
+  const opened = [];
+  const watches = {
+    review: { token: 'review:one', source: 'ArcNexus' },
+    list: () => [],
+    async reviewLink(token) {
+      if (token === this.review.token) return 'https://app.arc.example/architect/?project=blue&receipt=' + token.split(':')[1];
+    },
+  };
+  const controller = new VoiceController({ list: () => [] }, {
+    prepare: async () => {}, hold() {}, speak: async () => {},
+  }, { capture: () => () => {} }, {
+    enabled: () => true, greeting: () => false, microphone() {}, failure: (error) => { throw error; },
+    async openReview(url) { opened.push(url); },
+  }, watches);
+  controller.press();
+  controller.transcript('open the review', true);
+  watches.review = { token: 'review:new', source: 'ArcNexus' };
+  controller.release();
+  await delay(800);
+  assert.deepEqual(opened, []);
+  controller.press();
+  controller.transcript('open the review', true);
+  controller.release();
+  await delay(800);
+  assert.deepEqual(opened, ['https://app.arc.example/architect/?project=blue&receipt=new']);
+});

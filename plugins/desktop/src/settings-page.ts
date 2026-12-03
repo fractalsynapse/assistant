@@ -29,7 +29,8 @@ export const page = `<!doctype html>
     <dt>Voice</dt><dd id="voice-state">Idle</dd>
   </dl>
   <button type="button" id="sign-in">Sign in to ChatGPT</button>
-  <button type="button" id="sign-out">Sign out</button>
+  <a id="open-sign-in" target="_blank" rel="noopener noreferrer" hidden>Open ChatGPT sign-in</a>
+  <button type="button" id="sign-out" hidden>Sign out</button>
   <form id="settings">
     <label for="button">Push-to-talk button</label><select id="button">${options(Object.keys(mouseButtons))}</select>
     <label for="voice">Voice</label><select id="voice">${options(voices)}</select>
@@ -44,7 +45,10 @@ export const page = `<!doctype html>
     <form id="connect">
       <label for="product">Platform</label><select id="product"><option value="arcnexus">ArcNexus</option><option value="platfolio">Platfolio</option></select>
       <label for="service-origin">Service origin</label><input id="service-origin" type="url" required>
-      <div id="feed-origin-fields"><label for="feed-origin">ArcNexus API origin for live updates</label><input id="feed-origin" type="url"></div>
+      <div id="arc-origins">
+        <label for="feed-origin">ArcNexus API origin for live updates</label><input id="feed-origin" type="url">
+        <label for="web-origin">ArcNexus web origin for native reviews</label><input id="web-origin" type="url">
+      </div>
       <label for="service-scope">Project ID or spoke origin</label><input id="service-scope" required>
       <label for="service-secret">Scoped bearer credential</label><input id="service-secret" type="password" autocomplete="off" required>
       <button type="submit">Connect</button>
@@ -82,6 +86,13 @@ async function request(path, method, body) {
   for (const [key, id] of [['account','account'], ['mouse','mouse'], ['microphone','microphone'], ['voice','voice-state']]) {
     field(id).textContent = state.status[key] || 'Unavailable';
   }
+  const signedIn = state.status.account === 'Signed in';
+  const link = field('open-sign-in');
+  field('sign-out').hidden = !signedIn;
+  field('sign-in').hidden = signedIn || Boolean(state.status.loginUrl);
+  link.hidden = !state.status.loginUrl;
+  if (state.status.loginUrl) link.href = state.status.loginUrl;
+  else link.removeAttribute('href');
   if (state.remote) updateConnections(state.remote);
   return state.settings;
 }
@@ -126,11 +137,12 @@ field('connect').addEventListener('submit', (event) => {
     scope: field('service-scope').value, credential: field('service-secret').value,
   };
   if (input.kind === 'arcnexus' && field('feed-origin').value) input.feedOrigin = field('feed-origin').value;
+  if (input.kind === 'arcnexus' && field('web-origin').value) input.webOrigin = field('web-origin').value;
   field('service-secret').value = '';
   request('/api/connections', 'POST', input).then(() => { field('message').textContent = 'Connected'; }, report);
 });
 field('product').addEventListener('change', () => {
-  field('feed-origin-fields').hidden = field('product').value !== 'arcnexus';
+  field('arc-origins').hidden = field('product').value !== 'arcnexus';
 });
 field('watch').addEventListener('submit', (event) => {
   event.preventDefault();

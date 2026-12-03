@@ -144,8 +144,27 @@ under both pinned host versions.
 | Standalone consumer | `4.0.0-rc.14` | `node scripts/verify-consumer.mjs` installed the same tarball, compiled the public TypeScript declarations, processed one versioned input, and verified that a repeated scan performed no work. |
 
 Both host tests use isolated fixtures at the integration seams. They leave
-the reference checkouts and deployed services untouched. npm publication
-requires a publishing sign-in. On this host `npm whoami` returned HTTP 401.
+the reference checkouts and deployed services untouched.
+
+### npm 0.1.0 release
+
+On December 3, 2026, the reviewed package configuration merged in pull
+request 4 as `b43bcb7613b9d1eb2e7652fd4a2cd734a81811e9`. The packed
+tarball contained the four public entry points, compiled TypeScript
+declarations, README, and package metadata. Its SHA-256 was
+`bb97542c563b66a929d756d8d5152e0b7b62b8952ebf404080723b235ba1eab3`.
+
+The maintainer completed npm's two-factor publication confirmation. The
+public registry returned version `0.1.0` with matching integrity
+`sha512-RQIEMvc7tmLhse8prRgyHlPvVCJ5BFfSqBMGD/xWVHvqzhfy5IdAwCXb0GEERYIupM+e7AgRw0uIX4/v94Q/MQ==`.
+The public install took several minutes to become available after npm
+accepted the publish. Once it was available, `node scripts/verify-consumer.mjs
+--published 0.1.0` installed from the public registry with a fresh cache and
+without a user npm configuration. The strict TypeScript consumer completed
+and committed its versioned work. The release used the reviewed tarball
+and an interactive publish, so the source commit is recorded here.
+[npm package](https://www.npmjs.com/package/@fractalsynapse/agent/v/0.1.0) ·
+[Release preparation](https://github.com/fractalsynapse/assistant/pull/4)
 
 ## Shared App Server transport
 

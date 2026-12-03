@@ -74,6 +74,38 @@ reply, and a dropped response after the server queues the work. Verify the
 same utterance never targets a different request and one watch stays
 responsive while another is waiting for a response.
 
+### Guarded Platfolio replies
+
+Permit a Platfolio voice reply only when the authorized reporter list
+advertises `X-Platfolio-Support-Reply-Guard: question-id-v1`. Bind the
+latest active clarification entry, record the reply UUID before submitting,
+and send that UUID and `expectedQuestionId` through the support API. The
+response or a subsequent scoped read must show the same reply under the
+same clarification before reporting acceptance. Verify the older endpoint
+stays read-only for voice and that the guarded server rejects a racing
+replacement and another reporter's submission.
+
+### Native review handoff
+
+Offer a browser handoff when ArcNexus has a typed review and an approved web
+origin. Capture the offered review when the side button is pressed. On the
+explicit “open the review” command, verify the current gate and its proposal
+or objective revision. For an architecture review, fetch the proposal by its
+exact execution and proposal ID and verify its baseline. Open the native
+workspace pinned to the project and receipt, where ArcNexus shows its
+review and records the decision. Keep the browser URL free of credentials.
+The native page reads the current review for that receipt, so qualification
+must also exercise what the browser shows if its gate changes after launch.
+
+### Execution timeline replay
+
+Bind a timeline to the execution named by the current ArcNexus receipt.
+Store only the latest verified cursor for that connection, project, receipt,
+and execution. Resume the authorized feed with `Last-Event-ID` and use the
+MCP timeline read when the stream is unavailable. Treat observations as
+refresh hints. Test restart and reconnect, a cursor from another execution,
+replayed events, and exact receipt reconciliation without an audio session.
+
 ## Build and start the local candidate
 
 On Linux x86-64, use Node.js `24.23.0` to build the candidate. The build
@@ -97,6 +129,11 @@ ChatGPT in the system browser, then close the browser. The app continues
 in the user session. Set `--workspace` to select where local read-only
 Codex work runs.
 
+If the system browser launcher does not display the sign-in page, use
+**Open ChatGPT sign-in** in settings. The protected settings page shows
+the link only while the managed login is pending and shows **Sign out**
+after the account is verified.
+
 The packaged app uses the system's PipeWire tools and mouse event device.
 If more than one mouse device is available, pass its mouse-only event
 path with `--mouse`. Choose a non-primary push-to-talk button in settings.
@@ -114,15 +151,17 @@ ID, or the Platfolio support API origin and the exact reporter spoke origin.
 For ArcNexus you can also enter its authorized API origin for live receipt
 updates. The assistant sends the supplied operator credential to those two
 configured ArcNexus origins.
+Enter the ArcNexus web origin to open native reviews in the system browser.
 Use the service's scoped bearer credential. The settings page clears the
 credential field after submission and the assistant stores the credential
 in Secret Service. Add the exact ArcNexus workflow receipt or Platfolio report
 UUID to watch. The default refresh interval is five minutes. A disconnected
 watch stays in the local journal as unavailable.
 
-The assistant reads both services and speaks actionable changes. An ArcNexus
-clarification can be answered by voice. Use the originating service for
-Platfolio replies and structured reviews.
+The assistant reads both services and speaks actionable changes. An
+ArcNexus clarification or a clarification from a guard-enabled Platfolio
+spoke can be answered by voice. Structured decisions belong in the
+originating service.
 Platfolio reporter credentials in the reference service expire after
 30 minutes. Reconnecting currently creates a new connection record and
 requires adding the watch again. Live credential renewal and feed behavior
@@ -202,3 +241,38 @@ dropped response after a successful submission. The saved attempt suppressed
 a second submission. This evidence covers the protocol and local routing.
 Live platform use, execution timeline replay, native review handoff, and
 physical microphone acceptance remain open.
+
+### Connector completion candidate
+
+The Linux x86-64 follow-up build has SHA-256
+`a66cc3f0a2648c092fef3946fee8ce4d5da87fd6671bde827595505a66f11f4d`.
+It initialized the embedded App Server on the network-disabled clean Debian
+13 target. All 41 host tests passed. The new fixture cases verify a scoped
+execution cursor after restart, fallback through MCP, a current proposal's
+baseline before handoff, and a voice gesture that cannot open a replacement
+review. They also verify that Platfolio writes require the advertised guard
+and that a lost guarded reply can be confirmed from the scoped conversation.
+
+The maintainer authorized a local Platfolio preparation at reference
+`60d4564` on branch `codex/support-exact-question`. `expectedQuestionId`
+compares the latest clarification history entry and the same revision at
+write time. The reporter list advertises support through
+`X-Platfolio-Support-Reply-Guard: question-id-v1`. The actual spoke gateway
+passed a forced racing update, scoped access, replay, and worker re-admission
+with the memory store and a temporary Postgres 18.7 instance. OpenAPI,
+generated types, TypeScript, route parity, and the shared declaration
+baseline checks passed. The Platfolio change awaits integration by its
+maintainer. Live account, platform review, and physical audio checks remain.
+
+### Managed sign-in on the Linux executable
+
+The sign-in follow-up build has SHA-256
+`13f1b8d505f1a225bb86dca079e39a57061d0e5bd234dd00290e0a604f57b1be`.
+The original settings flow reached the pending login state but the system
+browser launcher did not show the URL to the operator. The loopback settings
+page now exposes the pending authorization link and shows the sign-out
+control only after the managed session is active. The new executable
+started in an isolated fresh profile, and the operator confirmed browser
+sign-in. The status API reported Signed in with the microphone off. The
+same bytes also started in a network-disabled Debian 13 container with no
+external Node.js or Codex installation.
