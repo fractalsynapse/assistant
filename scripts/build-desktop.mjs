@@ -9,6 +9,7 @@ import { parseArgs, promisify } from 'node:util';
 import { build } from 'esbuild';
 import { inject } from 'postject';
 import upstream from '../plugins/desktop/src/codex-asset.json' with { type: 'json' };
+import { writeTaskCatalog } from './codex-task-catalog.mjs';
 import { sha256 } from './desktop-digest.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -68,13 +69,8 @@ try {
   if (exit !== 0) throw new Error('Could not extract pinned Codex binary');
   await verify(asset, upstream.sha256);
 
-  const publishedCatalog = join(work, 'upstream-models.json');
-  await download(source + 'codex-rs/models-manager/models.json', publishedCatalog, upstream.modelCatalogSha256);
-  const { models } = JSON.parse(await readFile(publishedCatalog, 'utf8'));
-  const selected = models.find((model) => model.slug === upstream.taskModel);
-  if (selected?.tool_mode !== 'code_mode_only') throw new Error('Review the pinned model before building the task catalog');
   const taskCatalog = join(work, 'task-models.json');
-  await writeFile(taskCatalog, JSON.stringify({ models: [{ ...selected, tool_mode: 'direct' }] }));
+  await writeTaskCatalog(taskCatalog);
 
   const entry = join(work, 'application.cjs');
   const bundled = await build({

@@ -44,6 +44,8 @@ managed account, the published image also recovered an open request and
 kept one receipt after another restart. A second independent managed
 account remains pending.
 [Managed request recovery](foundation-evidence.md#managed-request-recovery-on-the-published-image)
+[Managed interruption with a second profile](foundation-evidence.md#interrupt-a-managed-turn-alongside-a-second-profile)
+[Worker lookup profile](worker.md#configure-a-worker-that-uses-lookup)
 [Worker release notes](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.1)
 
 ## Linux desktop candidate

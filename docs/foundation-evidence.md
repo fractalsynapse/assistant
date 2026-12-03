@@ -406,3 +406,48 @@ removed.
 
 This qualifies durable request recovery with one managed identity.
 The separate two-identity Compose acceptance remains open.
+
+#### Interrupt a managed turn alongside a second profile
+
+On December 3, 2026, Docker Compose 5.6.0 pulled the published worker
+0.1.1 digest
+`sha256:e69207c111be7885ec044c8e9203b92cf3b6f7560be845bfd73f839a84db1d56`.
+Two disposable Compose projects used the authored worker service and
+different named volumes. The managed intake profile used the image's
+embedded Codex and one authorized ChatGPT account. An offline clarification
+profile used the existing scripted App Server fixture with no real account
+file and no network. Both became healthy on the same image.
+
+Each profile received an inbox entry with key `one`. The offline profile
+retained a choice request. The managed profile could neither list nor
+answer that request. The managed worker began billing triage, and the
+host observed its journal in `running` before issuing `docker compose stop`.
+It exited with code zero. The journal retained the same run as `queued`,
+with no inbox receipt. The offline request stayed available throughout.
+
+Restarting on the original volume resumed the same managed run and
+committed `billing/normal: SUP-17` once. The offline profile then restarted,
+resumed its own choice, and committed `green` once. The two receipts had
+different operation IDs and the expected scope. Both workers exited
+cleanly and retained their own result. The rehearsal removed both projects
+and volumes. The second managed identity check remains open.
+
+
+#### Managed lookup on the published worker
+
+On December 3, 2026, a scoped lookup profile ran against the worker
+0.1.1 digest above. The unmodified default configuration selected
+`gpt-6.2-sol`. Its trace showed the declared `lookup` tool and no tool
+request. A separate run used the pinned direct-tool catalog and disabled
+the built-in web search tool through the profile's existing Codex
+arguments. The managed App Server invoked the admitted key `one` and
+tried an existing `neighbor` record outside the batch. The runner
+accepted the first call, denied the second, and committed one result.
+
+The final run used the authored Compose service with the same profile
+arguments and the unwrapped embedded App Server. It committed the
+expected result and exited cleanly. The diagnostic trace used a
+pass-through wrapper bound into a disposable container. The final run
+used the normal embedded path. Both used one authorized managed account.
+The standalone generator reproduced the catalog used in these runs with
+SHA-256 `2bd71e4856ee5c5170c995be2134c5d485729c1e86e6bae9e8f5adfa9bacd455`. It rejected a digest mismatch before writing output.
