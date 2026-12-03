@@ -272,14 +272,17 @@ test('disconnect cancels a guarded reply and retries keyring cleanup after resta
 });
 
 
-for (const [title, terminal] of [
-  ['an accepted Platfolio reply interrupted by shutdown is confirmed once after restart', false],
-  ['a terminal Platfolio report confirms its uncertain reply once after restart', true],
+for (const [title, scenario] of [
+  ['an accepted Platfolio reply interrupted by shutdown is confirmed once after restart', 'interrupted'],
+  ['a terminal Platfolio report confirms its uncertain reply once after restart', 'terminal'],
+  ['a background refresh retains an exact Platfolio receipt during submission', 'observed'],
 ]) {
-  test(title, { timeout: 6000 }, (t) => verifyReplyRecovery(t, terminal));
+  test(title, { timeout: 6000 }, (t) => verifyReplyRecovery(t, scenario));
 }
 
-async function verifyReplyRecovery(t, terminal) {
+async function verifyReplyRecovery(t, scenario) {
+  const terminal = scenario !== 'interrupted';
+  const observed = scenario === 'observed';
   const dir = await mkdtemp(join(tmpdir(), 'assistant-recover-reply-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const secrets = new Map();
@@ -287,6 +290,7 @@ async function verifyReplyRecovery(t, terminal) {
   let rejectWrite;
   let failedReads = 0;
   let reads = 0;
+  let showReceipt = true;
   const id = '719893e0-90f6-4d69-af00-04281832eba9';
   const gate = 'a99d8385-fc9f-4b04-b6a8-50d21d6204f7';
   const site = 'https://support.example';
@@ -309,7 +313,8 @@ async function verifyReplyRecovery(t, terminal) {
           failedReads--;
           return new Response(null, { status: 503 });
         }
-        return Response.json([report], { headers: { 'x-platfolio-support-reply-guard': 'question-id-v1' } });
+        const snapshot = showReceipt ? report : { ...report, history: history.slice(0, 1) };
+        return Response.json([snapshot], { headers: { 'x-platfolio-support-reply-guard': 'question-id-v1' } });
       }
       assert.equal(url.pathname, '/api/v1/support/reports/' + id + '/reply');
       assert.equal(++writes, 1);
@@ -333,19 +338,24 @@ async function verifyReplyRecovery(t, terminal) {
   const submitting = first.watch.answer(first.watch.reply.token, answer);
   await posted.promise;
   if (terminal) report.status = 'closed';
+  showReceipt = scenario !== 'terminal';
   await first.watch.resume();
+  const noticeWhileSubmitting = first.watch.notice;
   if (terminal) {
     assert.equal(first.watch.list()[0].status, 'completed');
-    assert.notEqual(first.watch.notice?.kind, 'reply-queued');
     failedReads = 2;
     rejectWrite(new Error('Response lost after acceptance'));
-    assert.equal(await submitting, 'uncertain');
-    assert.equal(failedReads, 0);
-  } else {
-    assert.equal(first.watch.notice, undefined);
+    assert.equal(await submitting, observed ? 'queued' : 'uncertain');
+    assert.equal(failedReads, observed ? 1 : 0);
+  }
+  assert.equal(noticeWhileSubmitting, undefined);
+  if (observed) {
+    assert.equal(first.watch.notice.kind, 'completed');
+    assert.equal(first.watch.acknowledge(first.watch.notice.key), true);
   }
   await first.close();
-  assert.equal(await submitting, 'uncertain');
+  assert.equal(await submitting, observed ? 'queued' : 'uncertain');
+  showReceipt = true;
 
   const restarted = await gateway(t, dir, options);
   const voiced = [];
@@ -358,7 +368,8 @@ async function verifyReplyRecovery(t, terminal) {
   await restarted.watch.resume();
   await new Promise(setImmediate);
   const confirmation = ['Platfolio Support report 719893e0 queued your reply.'];
-  assert.deepEqual(voiced, terminal ? [...confirmation, 'Platfolio Support report 719893e0 finished.'] : confirmation);
+  if (scenario === 'terminal') confirmation.push('Platfolio Support report 719893e0 finished.');
+  assert.deepEqual(voiced, observed ? [] : confirmation);
   assert.equal(restarted.watch.notice, undefined);
   const readsAfterConfirmation = reads;
   await restarted.close();

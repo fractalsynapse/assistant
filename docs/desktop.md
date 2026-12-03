@@ -390,6 +390,13 @@ write response and one failed read before the terminal report becomes
 visible. Verify that the Assistant sends one write and stops polling the
 terminal report after the confirmation.
 
+Also exercise a background refresh that sees the exact receipt while the
+write response is outstanding. Drop the response and make the next receipt
+read fail. The monitor keeps the proof from the successful refresh,
+returns queued for the reply, and makes the terminal outcome eligible
+after the submission settles. Match both the original gate and operation
+before using the proof.
+
 #### Confirm a reply when the report closes
 
 The gateway regression reproduced a false uncertainty message after the
@@ -468,6 +475,20 @@ confirmation to the simulated speaker. The fixture recorded one recovery
 read and zero writes across two launches. Earlier generated-speech attempts
 stopped before submission, so the packaged check began at the persisted
 recovery state. Live reporter acceptance remains open.
+
+#### Retain a receipt seen during submission
+
+On December 3, 2026, packaged executable
+`88ce029d9643d6781ce1708cac33fcbdd086adc5c3477d878bb6d9d33f42fdc5`
+ran with managed Codex, an isolated keyring, generated microphone input,
+and a simulated speaker. A loopback Platfolio endpoint accepted one guarded
+reply and held the response while a watch refresh read the closed report
+and its receipt. The local reply stayed pending and the terminal notice
+waited. The endpoint dropped the write response and failed the next read.
+The desktop confirmed the original operation from the observed receipt and
+announced completion with capture off. Restart restored the terminal watch
+without reading or writing to the endpoint again. Live reporter acceptance
+remains open.
 
 ### Guarded Platfolio replies
 
