@@ -890,6 +890,47 @@ Run `node --test apps/desktop/test/combined-watch.test.mjs` after building the
 desktop workspace. Focused adapter tests exercise cursor replay, polling
 fallback, stale requests, and wrong scopes separately.
 
+### Paired local reference gateways
+
+For a local rehearsal, start the pinned ArcNexus API and MCP gateways and
+the locally guarded Platfolio hub and spoke with separate disposable
+PostgreSQL databases and scoped fixture identities. Add the two exact
+watches through the standalone Assistant settings gateway. Generate one
+ordinary voice reply for each. Verify ArcNexus hands the retained answer
+to its hosted workflow on the next claim. Drop the successful Platfolio
+HTTP response after the spoke commits the reply. Verify the Assistant
+confirms that exact operation from scoped history, sends one write, and
+the Platfolio support worker admits the new reporter entry in its next
+batch. Keep the physical mic closed. This rehearsal uses no deployed
+partner services or production identities.
+
+On December 3, 2026, the staged Linux executable with SHA-256
+`5b35c720a75e24ee50397acea1c7bb8f8b4cf19bab73134561e0137d50b8c622`
+passed this rehearsal with managed ChatGPT, generated audio, an isolated
+Secret Service session, and PostgreSQL 18.7. The reference gateways ran
+under Node.js 22.23.5. ArcNexus used `ca3070ffe586dc52513258b941bef409d7073443`.
+Platfolio used `60d45642ee49038f3dfd071ef6515f002094734d` and the local
+`codex/support-exact-question` worktree. The SHA-256 of that worktree's
+`git diff --binary` output was
+`396958b364db8ee9249839fdde61b0b753e52556a95a0b4c77f18d3c83000928`.
+
+A local Codex task finished while both reference workflows waited.
+ArcNexus admitted the exact spoken answer on the next Host claim.
+Platfolio issued the reporter session through a local hub handoff and
+rejected a second reporter's attempt. Its support worker generated the
+clarification. A loopback fault proxy dropped the reply response after
+the spoke committed it. The desktop confirmed the stored operation from
+the reporter's history without issuing a second write. A separate replay
+against the spoke preserved the same history, and the next support batch
+contained the recorded reply. Both exact watches reconciled after the
+desktop restart. The final rehearsal exited cleanly.
+
+The fixture used the reference hosted workflow composition to admit and
+claim the ArcNexus receipt, and the Platfolio support worker's
+`ask_support_question` and `read_support_feedback` tools. Live identity,
+deployed partner acceptance, and the distributed desktop download remain
+open.
+
 ### ArcNexus reference gateway acceptance
 
 On December 3, 2026, the compiled Assistant watch adapter from `7d5a2b7`
