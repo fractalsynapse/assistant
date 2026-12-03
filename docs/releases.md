@@ -55,9 +55,10 @@ local read-only tasks and uses bearer tokens for configured MCP services.
 See [desktop setup and permissions](desktop.md#build-and-start-the-local-candidate),
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
-The current candidate passed offline launch in Debian 13 and a managed
-[interruption replay](desktop.md#retire-interrupted-playback). The loopback
-transport test verified that only the new session could play the next reply.
+The current candidate passed offline launch in Debian 13 and
+[physical playback interruption](desktop.md#retire-interrupted-playback).
+The operator heard the old report stop and the new result play. The loopback
+test verified that the next reply used a fresh voice session.
 An earlier development run verified
 [recovery from missing transcripts](desktop.md#physical-interruption-with-a-missing-command).
 Earlier staged builds verified
@@ -102,8 +103,5 @@ qualified simulated token cleanup. The
 [audio candidate](desktop.md#playback-and-interruption-acceptance) qualified
 generated-speech interruption. The startup capture candidate passed the
 [packaged combined simulation](desktop.md#packaged-combined-simulation)
-with managed Codex, generated speech, and loopback services. The preceding
-candidate dispatched a [spoken command during physical playback interruption](desktop.md#physical-command-after-interruption).
-The operator heard the interrupted report resume. Physical playback after
-interruption on the current candidate, live ArcNexus and Platfolio checks,
-and GitHub publication remain pending.
+with managed Codex, generated speech, and loopback services. Live ArcNexus
+and Platfolio checks and GitHub publication remain pending.

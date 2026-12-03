@@ -1228,8 +1228,15 @@ Staged executable
 `e7680682897e54cb24e0c2c2abc767bf7560c36a5d676ae452c4db1d17d150ed`
 passed offline Debian 13 launch. With managed Codex, private PipeWire,
 generated speech, and simulated F12, it stopped playback during the second
-hold and completed the separate task returning `done`. This replay verified
-dispatch. The listening check verifies which announcement reaches the speaker.
+hold and completed the separate task returning `done`.
+
+The operator then used that staged executable with a physical F12 shortcut.
+The operator confirmed the tides report stayed stopped and the next task
+said “done.” Capture stayed active during the interruption and closed on
+release. The trace recorded a fresh voice connection before playback
+resumed. In that run, playback began about five seconds after the second
+release, including transcription and Codex work. The test process stopped
+and its isolated sign-in was removed.
 
 ### Concurrent announcement acceptance
 
