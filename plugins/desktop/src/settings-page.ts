@@ -44,6 +44,7 @@ export const page = `<!doctype html>
     <form id="connect">
       <label for="product">Platform</label><select id="product"><option value="arcnexus">ArcNexus</option><option value="platfolio">Platfolio</option></select>
       <label for="service-origin">Service origin</label><input id="service-origin" type="url" required>
+      <div id="feed-origin-fields"><label for="feed-origin">ArcNexus API origin for live updates</label><input id="feed-origin" type="url"></div>
       <label for="service-scope">Project ID or spoke origin</label><input id="service-scope" required>
       <label for="service-secret">Scoped bearer credential</label><input id="service-secret" type="password" autocomplete="off" required>
       <button type="submit">Connect</button>
@@ -124,8 +125,12 @@ field('connect').addEventListener('submit', (event) => {
     kind: field('product').value, origin: field('service-origin').value,
     scope: field('service-scope').value, credential: field('service-secret').value,
   };
+  if (input.kind === 'arcnexus' && field('feed-origin').value) input.feedOrigin = field('feed-origin').value;
   field('service-secret').value = '';
   request('/api/connections', 'POST', input).then(() => { field('message').textContent = 'Connected'; }, report);
+});
+field('product').addEventListener('change', () => {
+  field('feed-origin-fields').hidden = field('product').value !== 'arcnexus';
 });
 field('watch').addEventListener('submit', (event) => {
   event.preventDefault();

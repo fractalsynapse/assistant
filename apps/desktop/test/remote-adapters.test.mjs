@@ -11,8 +11,8 @@ test('ArcNexus uses scoped MCP and distinguishes a native review from a question
   let receipt = { id, request: { command: 'task_run' }, state: 'waiting',
     gate: { id: 'ask-1', question: 'Which region?' } };
   const calls = [];
-  const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'test-operator',
-    async (url, init) => {
+  const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'test-operator', {
+    fetch: async (url, init) => {
       assert.equal(String(url), endpoint);
       assert.equal(init.redirect, 'error');
       assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-operator');
@@ -28,7 +28,8 @@ test('ArcNexus uses scoped MCP and distinguishes a native review from a question
           return Response.json({ jsonrpc: '2.0', id: request.id, result: { content: [], structuredContent: receipt } });
         default: assert.fail(request.method);
       }
-    });
+    },
+  });
   const question = await connector.read(id, signal);
   assert.equal(question.state, 'waiting');
   assert.deepEqual(question.request, { kind: 'question', id: 'ask-1', text: 'Which region?' });
@@ -37,8 +38,32 @@ test('ArcNexus uses scoped MCP and distinguishes a native review from a question
     kind: 'review', id: 'ask-1', text: 'Which region?', review: { id: 'proposal-2', baseline: 'revision-3' },
   });
   assert.deepEqual(calls, Array(2).fill({ name: 'read_workflow', arguments: { id } }));
+  receipt = { ...receipt, state: 'queued', gate: { id: 'ask-1', question: 'Which region?' } };
+  await connector.answer(id, 'ask-1', 'west', signal);
+  assert.deepEqual(calls[2], { name: 'answer_workflow', arguments: { id, gate: 'ask-1', answer: 'west' } });
   receipt = { ...receipt, id: 'another-receipt' };
   await assert.rejects(connector.read(id, signal), /exact receipt/);
+});
+
+test('ArcNexus receipt feed validates scope and exact receipt hints', async () => {
+  let hints = 0;
+  const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'test-operator', {
+    feedOrigin: 'https://api.arc.example',
+    async fetch(url, init) {
+      assert.equal(String(url), 'https://api.arc.example/projects/blue/commands/' + id);
+      assert.equal(init.redirect, 'error');
+      assert.equal(init.headers.authorization, 'Bearer test-operator');
+      assert.equal(init.headers.accept, 'text/event-stream');
+      const chunks = ['event: receipt\ndata: {"id":"wrong"}\n\n', 'event: receipt\r\ndata: ',
+        JSON.stringify({ id }), '\r\n\r\nevent: unrelated\ndata: ' + JSON.stringify({ id }) + '\n\n'];
+      return new Response(new ReadableStream({ start(controller) {
+        chunks.forEach((chunk) => controller.enqueue(new TextEncoder().encode(chunk)));
+        controller.close();
+      } }), { headers: { 'content-type': 'text/event-stream; charset=utf-8' } });
+    },
+  });
+  await connector.follow(id, () => { hints++; }, signal);
+  assert.equal(hints, 1);
 });
 
 test('Platfolio reads only the reporter conversation on the configured site', async () => {

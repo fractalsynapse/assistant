@@ -97,3 +97,40 @@ test('a remote action is announced once with capture closed', async () => {
   controller.taskChanged();
   assert.deepEqual(spoken, ['Platfolio Support report ab12 needs your input. Open the platform to reply.']);
 });
+
+test('a spoken remote reply names its intent and retains the offered gate at button press', async () => {
+  const spoken = [];
+  const answers = [];
+  const reply = { token: 'watch:one', source: 'ArcNexus', text: 'Which region?' };
+  let notice = { key: 'event', source: 'ArcNexus', label: 'Run ab12', kind: 'question', text: reply.text, replyToken: reply.token };
+  const watches = {
+    reply,
+    get notice() { return notice; },
+    list: () => [],
+    acknowledge() { notice = undefined; return true; },
+    async answer(token, text) { answers.push([token, text]); return 'queued'; },
+  };
+  const controller = new VoiceController({ list: () => [] }, {
+    prepare: async () => {}, hold() {},
+    speak: async (text, current) => { if (!current || current()) spoken.push(text); },
+  }, { capture: () => () => {} }, {
+    enabled: () => true, greeting: () => false, microphone() {}, failure: (error) => { throw error; },
+  }, watches);
+  controller.taskChanged();
+  await delay(0);
+  assert.match(spoken[0], /Which region/);
+  controller.press();
+  controller.transcript('answer west', true);
+  controller.release();
+  await delay(800);
+  assert.deepEqual(answers, [['watch:one', 'west']]);
+  assert.match(spoken[1], /queued your reply/);
+
+  controller.press();
+  watches.reply = { ...reply, token: 'watch:replacement' };
+  controller.transcript('answer east', true);
+  controller.release();
+  await delay(800);
+  assert.equal(answers.length, 1);
+  assert.match(spoken[2], /no longer current/);
+});

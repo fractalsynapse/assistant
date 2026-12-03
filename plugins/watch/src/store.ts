@@ -7,6 +7,7 @@ export interface WatchConnection {
   kind: 'arcnexus' | 'platfolio';
   origin: string;
   scope: string;
+  feedOrigin?: string;
 }
 
 export interface StoredWatch {
@@ -26,22 +27,33 @@ export class WatchStore {
         task TEXT NOT NULL, label TEXT NOT NULL, terminal TEXT CHECK (terminal IN ('completed', 'failed'))
       ) STRICT;
       CREATE TABLE IF NOT EXISTS desktop_watch_acknowledgments (key TEXT PRIMARY KEY) STRICT;
+      CREATE TABLE IF NOT EXISTS desktop_watch_replies (
+        watch TEXT NOT NULL, gate TEXT NOT NULL,
+        outcome TEXT NOT NULL CHECK (outcome IN ('pending', 'queued', 'uncertain')),
+        PRIMARY KEY (watch, gate)
+      ) STRICT;
       CREATE TABLE IF NOT EXISTS desktop_watch_connections (
         id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('arcnexus', 'platfolio')),
-        origin TEXT NOT NULL, scope TEXT NOT NULL
+        origin TEXT NOT NULL, scope TEXT NOT NULL, feed_origin TEXT
       ) STRICT;
     `);
+    const columns = this.#database.prepare('PRAGMA table_info(desktop_watch_connections)').all();
+    if (!columns.some(({ name }) => name === 'feed_origin')) {
+      this.#database.exec('ALTER TABLE desktop_watch_connections ADD COLUMN feed_origin TEXT');
+    }
   }
 
   connections(): readonly WatchConnection[] {
     return this.#database.prepare('SELECT * FROM desktop_watch_connections ORDER BY rowid').all()
-      .map(({ id, kind, origin, scope }) => ({
+      .map(({ id, kind, origin, scope, feed_origin }) => ({
         id: String(id), kind: kind === 'arcnexus' ? 'arcnexus' : 'platfolio', origin: String(origin), scope: String(scope),
+        ...(typeof feed_origin === 'string' ? { feedOrigin: feed_origin } : {}),
       }));
   }
 
-  connect({ id, kind, origin, scope }: WatchConnection): void {
-    this.#database.prepare('INSERT INTO desktop_watch_connections VALUES (?, ?, ?, ?)').run(id, kind, origin, scope);
+  connect({ id, kind, origin, scope, feedOrigin }: WatchConnection): void {
+    this.#database.prepare('INSERT INTO desktop_watch_connections (id, kind, origin, scope, feed_origin) VALUES (?, ?, ?, ?, ?)')
+      .run(id, kind, origin, scope, feedOrigin ?? null);
   }
 
   disconnect(id: string): void {
@@ -74,6 +86,20 @@ export class WatchStore {
 
   acknowledge(key: string): void {
     this.#database.prepare('INSERT OR IGNORE INTO desktop_watch_acknowledgments (key) VALUES (?)').run(key);
+  }
+
+  replied(watch: string, gate: string): boolean {
+    return Boolean(this.#database.prepare('SELECT 1 FROM desktop_watch_replies WHERE watch = ? AND gate = ?').get(watch, gate));
+  }
+
+  reserveReply(watch: string, gate: string): boolean {
+    return this.#database.prepare("INSERT OR IGNORE INTO desktop_watch_replies VALUES (?, ?, 'pending')")
+      .run(watch, gate).changes > 0;
+  }
+
+  settleReply(watch: string, gate: string, outcome: 'queued' | 'uncertain'): void {
+    this.#database.prepare("UPDATE desktop_watch_replies SET outcome = ? WHERE watch = ? AND gate = ? AND outcome = 'pending'")
+      .run(outcome, watch, gate);
   }
 
   close(): void {
