@@ -58,9 +58,15 @@ that the file-based entry point accepts.
 
 ### Configure a worker that uses lookup
 
-The published worker's default GPT-6.2-Sol catalog can finish an ordinary
-structured turn without forwarding declared tool calls. For a profile that
-uses `lookup`, generate the pinned direct-tool catalog from this repository.
+Select `lookup` in `agent.capabilities` to use the catalog bundled with the
+worker candidate. The image supplies the model and catalog arguments when
+the profile uses its embedded Codex executable and leaves `codex.args`
+unset. Profiles with no capabilities keep the standard launch arguments.
+An explicit `codex.args` value, including an empty array, or a custom
+`codex.executable` gives the profile control over launch configuration.
+
+For worker 0.1.1 or a custom Codex deployment, generate the direct-tool
+catalog from this repository and configure it explicitly.
 
 ```sh
 node scripts/codex-task-catalog.mjs worker-task-models.json

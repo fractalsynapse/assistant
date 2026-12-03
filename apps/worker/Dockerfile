@@ -13,6 +13,8 @@ RUN npm run build --workspace @fractalsynapse/agent --workspace @assistant/worke
 RUN apt-get update && apt-get install --yes --no-install-recommends ca-certificates
 
 FROM build AS upstream
+COPY scripts/codex-task-catalog.mjs scripts/
+RUN node scripts/codex-task-catalog.mjs /opt/assistant/task-models.json
 ADD --checksum=sha256:628681dd3826a32705e4ccbc79523a2f356e598f88b3080e1144fcb779c2db9f https://github.com/openai/codex/releases/download/rust-v0.171.0-alpha.13/codex-app-server-x86_64-unknown-linux-musl.tar.gz /tmp/codex.tar.gz
 RUN tar xzf /tmp/codex.tar.gz -C /tmp && install -m 0755 /tmp/codex-app-server-x86_64-unknown-linux-musl /opt/assistant/codex-app-server
 ADD --checksum=sha256:d17f227e4df5da1600391338865ce0f3055211760a36688f816941d58232d8dc https://raw.githubusercontent.com/openai/codex/rust-v0.171.0-alpha.13/LICENSE /opt/assistant/notices/codex-LICENSE
@@ -26,7 +28,7 @@ COPY --from=build /opt/assistant/packages/agent/package.json packages/agent/pack
 COPY --from=build /opt/assistant/packages/agent/dist packages/agent/dist
 COPY --from=build /opt/assistant/apps/worker/package.json apps/worker/package.json
 COPY --from=build /opt/assistant/apps/worker/dist apps/worker/dist
-COPY --from=upstream /opt/assistant/codex-app-server codex-app-server
+COPY --from=upstream /opt/assistant/codex-app-server /opt/assistant/task-models.json ./
 COPY --from=upstream --chmod=0644 /opt/assistant/notices notices
 RUN mkdir /data && chown node:node /data
 USER node
