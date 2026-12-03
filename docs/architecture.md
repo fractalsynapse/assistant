@@ -246,8 +246,15 @@ when a task needs it. A structured Codex decision requests each call and the
 desktop returns its result to the same task. The first generic execution path admits tools marked
 read-only, validates their arguments, and delegates authorization to the
 server. Guarded replies and structured reviews use their specific platform
-adapters. A generic connection supplies tools for tasks. Platform watch
-metadata comes from the applicable adapter contract.
+adapters. A generic connection supplies tools for tasks. When its URL
+matches the ArcNexus operator route, the watch adapter can derive the project
+from that URL. Before monitoring a receipt, verify the operator server
+identity and read the exact receipt with the registered service token.
+Link the watch to the service identity and reuse its credential lifecycle.
+Use periodic MCP reads for this connection. Feed and browser origins
+require their own verified configuration. Platfolio's current support API
+retains a separate scoped setup until its public MCP and identity contract
+is available.
 
 For example, “Start a local task to summarize these changes and tell me when
 the ArcNexus release is ready” creates a local Codex task and adds a remote

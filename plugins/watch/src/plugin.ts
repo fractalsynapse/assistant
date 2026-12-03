@@ -1,7 +1,8 @@
 import type { Context } from 'cordis';
 import { randomUUID } from 'node:crypto';
 import { isRecord } from '../../codex/src/protocol.js';
-import { ArcNexusWatch } from './arcnexus.js';
+import type { McpService } from '../../mcp/src/plugin.js';
+import { ArcNexusWatch, operatorProject } from './arcnexus.js';
 import type { WatchAdapter } from './contracts.js';
 import { WatchMonitor } from './monitor.js';
 import { PlatfolioWatch } from './platfolio.js';
@@ -12,6 +13,7 @@ import { SecretServiceVault, type CredentialVault } from '../../mcp/src/vault.js
 interface WatchPluginOptions {
   path: string;
   vault?: CredentialVault;
+  mcp?: Pick<McpService, 'list' | 'onChange' | 'use'>;
   http?: typeof fetch;
   cadenceMs?(): number;
   failed?(error: unknown): void;
@@ -35,11 +37,15 @@ export function watchPlugin(context: Context, options: WatchPluginOptions): void
 
 export class InvalidWatchSettings extends Error {}
 
+type McpWatchConnection = WatchConnection & { mcp: true };
+
 export class WatchService {
   readonly #adapters = new Map<string, WatchAdapter>();
   readonly #pending = new Set<string>();
   readonly #monitor: WatchMonitor;
   readonly #listeners = new Set<() => void>();
+  readonly #linked = new Map<string, McpWatchConnection>();
+  readonly #detachMcp: (() => void) | undefined;
 
   constructor(
     private readonly store: WatchStore,
@@ -52,9 +58,11 @@ export class WatchService {
     for (const connection of store.connections()) {
       if (!connection.unavailable) this.#adapters.set(connection.id, this.#makeAdapter(connection));
     }
+    this.#syncMcp();
+    this.#detachMcp = options.mcp?.onChange(() => this.#syncMcp());
   }
 
-  status() { return { connections: this.store.connections(), watches: this.list() }; }
+  status() { return { connections: [...this.store.connections(), ...this.#linked.values()], watches: this.list() }; }
   list() { return this.#monitor.list(); }
   get notice() { return this.#monitor.notice; }
   get reply() { return this.#monitor.reply; }
@@ -64,7 +72,10 @@ export class WatchService {
   reviewLink(token: string) { return this.#monitor.reviewLink(token); }
   resume() { return this.#monitor.resume(); }
   pause() { this.#monitor.pause(); }
-  close() { this.#monitor.close(); }
+  close() {
+    this.#detachMcp?.();
+    this.#monitor.close();
+  }
 
   onChange(listener: () => void): () => void {
     this.#listeners.add(listener);
@@ -131,8 +142,42 @@ export class WatchService {
     } catch {
       throw new InvalidWatchSettings('Enter the exact task UUID');
     }
+    if (this.#linked.has(connection)) {
+      try {
+        await adapter.read(id, AbortSignal.timeout(8000));
+      } catch {
+        throw new InvalidWatchSettings('The operator service could not verify that receipt');
+      }
+      if (this.#adapters.get(connection) !== adapter) throw new InvalidWatchSettings('Choose an active service connection');
+    }
     this.#monitor.add({ connection, scope: adapter.scope, id });
     await this.#monitor.reconcile();
+  }
+
+  #syncMcp(): void {
+    const mcp = this.options.mcp;
+    if (!mcp) return;
+    const active = new Set<string>();
+    for (const connection of mcp.list()) {
+      if (connection.unavailable) continue;
+      const endpoint = new URL(connection.url);
+      const scope = operatorProject(endpoint);
+      if (!scope) continue;
+      const { id } = connection;
+      active.add(id);
+      if (this.#linked.has(id)) continue;
+      const origin = endpoint.origin;
+      this.#linked.set(id, { id, kind: 'arcnexus', origin, scope, mcp: true });
+      this.#adapters.set(id, new ArcNexusWatch(origin, scope, undefined, {
+        operator: (signal, action) => mcp.use(id, signal, action),
+      }));
+    }
+    for (const id of this.#linked.keys()) {
+      if (active.has(id)) continue;
+      this.#linked.delete(id);
+      this.#adapters.delete(id);
+      this.#monitor.disconnect(id);
+    }
   }
 
   #identity(input: unknown): string {

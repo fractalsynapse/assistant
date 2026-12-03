@@ -35,6 +35,7 @@ export class McpService {
   readonly #http: typeof fetch;
   readonly #active = new Map<string, AbortController>();
   readonly #pending = new Set<string>();
+  readonly #listeners = new Set<() => void>();
 
   constructor(options: McpOptions) {
     this.#vault = options.vault ?? new SecretServiceVault(options.path);
@@ -83,6 +84,7 @@ export class McpService {
     } finally {
       this.#pending.delete(id);
     }
+    this.#changed();
   }
 
   async remove(input: unknown): Promise<void> {
@@ -96,11 +98,24 @@ export class McpService {
     this.#active.get(id)?.abort();
     this.#active.delete(id);
     try {
+      this.#changed();
       await this.#vault.clear(id);
       this.#delete(id);
     } finally {
       this.#pending.delete(id);
     }
+  }
+
+  onChange(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  async use<T>(id: string, signal: AbortSignal,
+               action: (client: Client, signal: AbortSignal) => Promise<T>): Promise<T> {
+    const connection = this.list().find((service) => service.id === id);
+    if (!connection) throw new Error('MCP service is not connected');
+    return this.#connect(connection, signal, (client, _token, scopedSignal) => action(client, scopedSignal));
   }
 
   task(signal: AbortSignal): McpTask {
@@ -111,6 +126,10 @@ export class McpService {
     for (const active of this.#active.values()) active.abort();
     this.#active.clear();
     this.#database.close();
+  }
+
+  #changed(): void {
+    for (const listener of this.#listeners) listener();
   }
 
   #activate(id: string): void {
