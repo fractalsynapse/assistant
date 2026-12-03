@@ -27,8 +27,10 @@ jobs:
         run: |
           npm ci
           npm run build:desktop -- --output "$RUNNER_TEMP/assistant-linux-x64"
-          npm run verify:desktop -- "$RUNNER_TEMP/assistant-linux-x64"
+          digest=$(sha256sum "$RUNNER_TEMP/assistant-linux-x64")
+          npm run verify:desktop -- --sha256 "${digest%% *}" --stage "$RUNNER_TEMP/desktop-assets" "$RUNNER_TEMP/assistant-linux-x64"
+          (cd "$RUNNER_TEMP/desktop-assets" && sha256sum --check --strict SHA256SUMS)
       - name: Compare a build in a separate directory
         run: |
           node scripts/build-desktop.mjs --output "$RUNNER_TEMP/rebuild/assistant-linux-x64"
-          cmp -s "$RUNNER_TEMP/assistant-linux-x64" "$RUNNER_TEMP/rebuild/assistant-linux-x64"
+          cmp -s "$RUNNER_TEMP/desktop-assets/assistant-linux-x64" "$RUNNER_TEMP/rebuild/assistant-linux-x64"
