@@ -130,8 +130,11 @@ installed capabilities. New executable behavior ships as a reviewed plugin in
 a new image version, or a host can build a custom composition from npm.
 
 - **Startup.** Validate the complete profile and resolve required secret
-  references before admitting work. Report readiness after required adapters
-  connect. Support a host-provided HTTP health endpoint when the deployment
+  references before admitting work. Profiles that select capabilities use
+  the worker image's pinned direct-tool catalog with the embedded App
+  Server by default. Explicit executable and argument overrides retain
+  host control. Report readiness after required adapters connect.
+  Support a host-provided HTTP health endpoint when the deployment
   needs it, with no public application or settings surface by default.
 - **Work and recovery.** Start with one replica per configured worker.
   Claim work using stable input identity and version, and make the final

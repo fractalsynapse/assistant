@@ -451,3 +451,21 @@ pass-through wrapper bound into a disposable container. The final run
 used the normal embedded path. Both used one authorized managed account.
 The standalone generator reproduced the catalog used in these runs with
 SHA-256 `2bd71e4856ee5c5170c995be2134c5d485729c1e86e6bae9e8f5adfa9bacd455`. It rejected a digest mismatch before writing output.
+
+
+#### Bundled lookup catalog candidate
+
+On December 3, 2026, the locally built worker image
+`sha256:bf12f9721a920a333866676a7c90855266949d970f4a50b41a072f7cfb1c6781`
+passed the offline Compose probe. The probe opened the embedded App
+Server with its bundled direct-tool profile and an unsigned-in home.
+It also verified the no-capability default, explicit arguments, and
+custom executable path. The same image passed two scripted profiles
+with separate volumes, scoped receipts, and restart recovery.
+
+A managed Compose run selected `lookup` and supplied no catalog mount or
+Codex argument overrides. It used the embedded executable and committed
+one scoped result. A separate pass-through trace of the same image
+confirmed automatic catalog selection, an admitted lookup of the batch
+record, and denial of an existing record outside the batch. Both managed
+runs used the same authorized test account.

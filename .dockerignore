@@ -15,3 +15,5 @@
 !apps/worker/src/**
 !plugins/
 !plugins/**
+!scripts/
+!scripts/codex-task-catalog.mjs

@@ -2,12 +2,14 @@ import { readFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { AgentDefinition } from '@fractalsynapse/agent';
 
+export const bundledCodex = '/opt/assistant/codex-app-server';
+
 export interface WorkerProfile {
   scope: string;
   stateDir: string;
   intervalMs: number;
   agent: AgentDefinition;
-  codex: { executable: string; args: readonly string[]; home: string };
+  codex: { executable: string; args: readonly string[] | undefined; home: string };
 }
 
 export async function readProfile(path: string): Promise<WorkerProfile> {
@@ -28,8 +30,8 @@ export async function readProfile(path: string): Promise<WorkerProfile> {
     intervalMs,
     agent: definition(profile.agent),
     codex: {
-      executable: absolute(codex.executable ?? '/opt/assistant/codex-app-server', 'codex executable'),
-      args: strings(codex.args ?? [], 'codex args'),
+      executable: absolute(codex.executable ?? bundledCodex, 'codex executable'),
+      args: codex.args === undefined ? undefined : strings(codex.args ?? [], 'codex args'),
       home: absolute(codex.home ?? join(stateDir, 'codex'), 'codex home'),
     },
   };
