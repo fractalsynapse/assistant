@@ -136,6 +136,38 @@ test('holding the shortcut stays quiet and speech can still interrupt playback',
   await controller.pause();
 });
 
+test('a silent tap does not block the next hold while voice connects', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  const connection = Promise.withResolvers();
+  const commands = [];
+  let capture;
+  const controller = new VoiceController({ list: () => [], start: (text) => commands.push(text) }, {
+    prepare: () => connection.promise, hold() {}, feed() {}, interrupt() {},
+    speak: async () => {}, close: async () => {},
+  }, { capture(receive) { capture = receive; return () => { capture = undefined; }; } }, {
+    enabled: () => true, microphone() {}, failure: (error) => { throw error; },
+  });
+  const gate = new ShortcutGate((held) => held ? controller.press() : controller.release());
+  gate.receive(true);
+  capture(Buffer.alloc(1920));
+  gate.receive(false);
+  assert.equal(capture, undefined);
+
+  gate.receive(true);
+  assert.equal(typeof capture, 'function');
+  capture(speechFrame());
+  controller.transcript('Start a task to say ready', 'final');
+  gate.receive(false);
+  assert.equal(capture, undefined);
+  assert.deepEqual(commands, []);
+
+  connection.resolve();
+  await Promise.resolve();
+  context.mock.timers.tick(750);
+  assert.deepEqual(commands, ['say ready']);
+  await controller.pause();
+});
+
 test('an exact voice handoff dispatches user words once and a conflicting handoff cannot dispatch', async (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const commands = [];
@@ -171,13 +203,14 @@ for (const prefix of ['', 'Start a task to say ready']) {
     const messages = [];
     const answers = [];
     let capturing = false;
+    let capture;
     let closes = 0;
     const controller = new VoiceController({
       question: { token: 'current', text: 'Which direction?', choices: [] },
       start() { assert.fail('An unfinished request started a task'); },
       answer(token, text) { answers.push([token, text]); return true; },
     }, {
-      prepare: async () => {}, hold() {},
+      prepare: async () => {}, hold() {}, feed() {}, interrupt() {},
       close() { closes++; return closing.promise; },
       async speak(text, current) {
         if (!current()) return;
@@ -185,10 +218,11 @@ for (const prefix of ['', 'Start a task to say ready']) {
         messages.push(text);
       },
     }, {
-      capture() { capturing = true; return () => { capturing = false; }; },
+      capture(receive) { capture = receive; capturing = true; return () => { capturing = false; }; },
     }, { enabled: () => true, microphone() {}, failure: (error) => { throw error; } });
 
     controller.press();
+    capture(speechFrame());
     if (prefix) controller.transcript(prefix, 'final');
     controller.release();
     await Promise.resolve();
@@ -222,16 +256,18 @@ test('releasing capture waits for queued audio and an interrupted wait never dis
   let capturing = false;
   let drain = Promise.withResolvers();
   let closed = 0;
+  let capture;
   const controller = new VoiceController({ start: (text) => commands.push(text) }, {
     prepare: async () => {},
     hold(held) { if (!held) return drain.promise; },
-    speak: async () => {}, interrupt() {},
+    feed() {}, speak: async () => {}, interrupt() {},
     async close() { closed++; },
   }, {
-    capture() { capturing = true; return () => { capturing = false; }; },
+    capture(receive) { capture = receive; capturing = true; return () => { capturing = false; }; },
   }, { enabled: () => true, microphone() {}, failure: (error) => { throw error; } });
 
   controller.press();
+  capture(speechFrame());
   controller.release();
   assert.equal(capturing, false);
   await Promise.resolve();
@@ -245,6 +281,7 @@ test('releasing capture waits for queued audio and an interrupted wait never dis
 
   drain = Promise.withResolvers();
   controller.press();
+  capture(speechFrame());
   controller.release();
   controller.transcript('Start a task to say done', 'final');
   controller.cancelCapture();
