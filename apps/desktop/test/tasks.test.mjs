@@ -6,7 +6,6 @@ import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { AppServer } from '@fractalsynapse/agent/codex';
-import { taskInstructions } from '../dist/plugins/desktop/src/task-execution.js';
 import { LocalTasks } from '../dist/plugins/desktop/src/tasks.js';
 import { LocalTaskStore } from '../dist/plugins/desktop/src/task-store.js';
 
@@ -72,7 +71,6 @@ test('desktop tasks apply the packaged model catalog only to the read-only threa
   assert.deepEqual(requests, [{ method: 'thread/start', params: {
     cwd: directory, ephemeral: true, approvalPolicy: 'never', sandbox: 'read-only',
     model: profile.model, config: { model_catalog_json: profile.catalog, web_search: 'disabled' },
-    developerInstructions: taskInstructions(),
   } }]);
 });
 

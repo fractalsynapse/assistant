@@ -521,6 +521,12 @@ conversation both begin with fresh context. A request arriving while a
 conversation turn is running waits for that turn. Background tasks that
 need input use the exact task question request.
 
+Each turn receives the currently configured MCP catalog. When a new service
+is added during a conversation, the next request can use it and retain the
+earlier conversation context. Removing a service prevents further calls to
+it. Results already in the conversation are historical. Verify adding and
+removing a service on the same conversation without restarting the desktop.
+
 #### Direct spoken requests
 
 In the physical test, the question “What is the capital of New York?”
@@ -586,6 +592,26 @@ For MCP work, Codex returns a structured discovery, call, or completion
 decision. The desktop checks each requested tool against the scoped catalog,
 executes admitted calls, and feeds their results back to the task as data.
 This uses ordinary App Server turns with the one embedded executable.
+
+#### Refresh services during a conversation
+
+The prior staged binary retained the conversation's project nickname after
+adding a service, but Codex asked for a link to the newly configured service.
+The pinned App Server can rejoin a loaded thread using its existing settings.
+The desktop now sends its MCP catalog and instructions with each turn so a
+resumed conversation receives the current selection. A gateway regression
+verified catalog delivery and omission of a removed endpoint on the next
+request. [Pinned Codex resume behavior](https://github.com/openai/codex/blob/rust-v0.171.0-alpha.13/codex-rs/app-server/src/request_processors/thread_processor.rs#L4669-L4718)
+
+On December 3, 2026, staged executable
+`9eab23d1f1bfaae312c280365480830ff032a95de9d0f3ac2ff6bf810f8e34c4`
+ran with managed Codex, generated speech, private PipeWire, and an isolated
+Secret Service. It remembered the project nickname before a loopback MCP
+service was connected. The next turn used the new token for an authorized
+lookup and recorded the result. After removal, the same conversation
+reported the service unavailable and sent no new lookup. Re-adding the
+endpoint created a distinct connection. Its replacement token retrieved
+the new result using the same conversation thread and remembered nickname.
 
 ### Configure a platform watch through its adapter
 

@@ -17,9 +17,10 @@ const decisionSchema = {
 
 export function taskInstructions(mcp?: McpTask): string {
   const input = 'If you need an answer from the user to continue, use request_user_input and wait for the response.';
-  if (!mcp) return input;
+  if (!mcp) return input + ' No MCP services are configured for this turn. Earlier MCP results are historical.';
   return [
     input,
+    'For current results, use this turn’s configured services. Earlier MCP catalogs and results are historical.',
     mcp.instructions,
     'Return a structured decision. For completion, use kind finish and put the actual result in text.',
     'To see a configured service catalog, use kind discover with its ID in service.',
@@ -42,12 +43,16 @@ export async function runDesktopTask(turns: Pick<CodexTurns, 'run'>, options: Ta
   status: CodexTurnResult['status']; detail?: string;
 }> {
   const { threadId, model, signal, mcp } = options;
+  // The turn must carry its own catalog when Codex rejoins an already loaded thread.
+  const collaborationMode = { mode: 'plan', settings: {
+    model, reasoning_effort: 'low', developer_instructions: taskInstructions(mcp),
+  } };
   let input = options.text;
   for (let step = 0; step < 8; step++) {
     let response: string | undefined;
     const turn = await turns.run({
       threadId,
-      collaborationMode: { mode: 'plan', settings: { model, reasoning_effort: 'low', developer_instructions: null } },
+      collaborationMode,
       ...(mcp ? { outputSchema: decisionSchema } : {}),
       input: [{ type: 'text', text: input, text_elements: [] }],
     }, {

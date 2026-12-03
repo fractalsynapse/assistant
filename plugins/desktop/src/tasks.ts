@@ -4,7 +4,7 @@ import { isRecord } from '../../codex/src/protocol.js';
 import type { McpService } from '../../mcp/src/plugin.js';
 import { InputRequest, parseQuestions, type LocalQuestion } from './input-request.js';
 import type { LocalTask, LocalTaskStore } from './task-store.js';
-import { runDesktopTask, taskInstructions } from './task-execution.js';
+import { runDesktopTask } from './task-execution.js';
 
 export interface DesktopTaskProfile {
   model: string;
@@ -160,7 +160,6 @@ export class LocalTasks {
         cwd: this.workspace, approvalPolicy: 'never', sandbox: 'read-only',
         ...(stored ? { threadId: stored, excludeTurns: true } : { ephemeral: !conversation }),
         ...(profile ? { model: profile.model, config: { model_catalog_json: profile.catalog, web_search: 'disabled' } } : {}),
-        developerInstructions: taskInstructions(mcp?.hasServices ? mcp : undefined),
       }, signal);
       if (!isRecord(result) || !isRecord(result.thread) || typeof result.thread.id !== 'string' ||
           typeof result.model !== 'string') throw new Error('Invalid Codex task thread');
