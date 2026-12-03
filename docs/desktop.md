@@ -288,8 +288,11 @@ any active input request. A task failure, completion, or new request is
 eligible for an announcement. Progress and unchanged reads are silent.
 Persist the acknowledgment separately from the outstanding watch so an
 undelivered event can be recovered on restart. Keep source text in memory
-and rehydrate it from the authorized connector. Suspend polling on pause,
-reconcile on resume, and stop scheduling terminal tasks.
+and rehydrate it from the authorized connector. Suspend polling on pause.
+Connected unfinished watches show paused, confirmed terminal outcomes stay
+visible, and disconnected watches show unavailable. Reconcile on resume
+and stop scheduling terminal tasks. Verify that the settings page shows
+the same state while paused after restart and reconciles a result on resume.
 
 | Boundary | Verify |
 | --- | --- |
@@ -1309,6 +1312,49 @@ A second sign-in generated a distinct link. Restart reported Signed out,
 and the profile contained no managed credentials. Capture stayed closed.
 Browser consent and fresh managed credentials remain part of live acceptance.
 [Pinned App Server logout implementation](https://github.com/openai/codex/blob/rust-v0.171.0-alpha.13/codex-rs/app-server/src/request_processors/account_processor.rs#L984-L991)
+
+### Settings and focused shortcut acceptance
+
+On December 3, 2026, staged executable
+`d16d26705566ec5ec1d9c9bf132f1df1128bc9abc50521210c40d140df865c67`
+passed `npm run verify:desktop` as a regular user in network-disabled
+Debian 13. The clean image had no Node.js, Codex, or browser installed.
+Process inspection found the single embedded Codex companion and confirmed
+its checksum. In the same container configuration, an authorized sign-out
+removed a synthetic credential and the next launch showed Signed out.
+The earlier [fresh browser sign-in trial](#fresh-sign-in-and-physical-f12-on-the-staged-executable)
+used a live managed account. That trial's exact executable also passed the
+offline verifier.
+
+In a separate Chrome 158.0.8127.36 session on Ubuntu, the packaged system
+browser page rejected an invalid shortcut and saved an F9 override, Marin,
+the speaking instructions, and a three-minute watch interval. The settings
+gateway returned 401 for a request without its browser credential and 403
+for a write from another origin. A loopback operator fixture accepted only
+its test bearer token. Chrome added that service through the three-field
+form, created its scoped watch, and showed the connected watch as paused
+while monitoring was suspended. The service and settings survived app
+restart. Resume fetched the changed outcome immediately. Removing the
+service cleared it from settings and showed the watch as unavailable. The
+token stayed in the isolated OS Secret Service and out of settings output.
+
+A private PipeWire 1.6.2 run reused an isolated managed profile. Pause closed
+the stream after generated speech started. Resume kept capture closed while
+the shortcut was still held. Release started no task. A shortcut-session
+loss also closed capture, and saving the binding restored the next hold.
+A separate replay on the preceding staged executable verified the
+[MCP policy cases](#staged-candidate-mcp-authorization-checks) with the
+same credential and execution code. The missing and rejected token cases
+made no tool call. A post-discovery policy denial blocked the read until
+the policy allowed it. The token was absent from settings and task results.
+
+In an independent keyboard-only check on the physical GNOME desktop,
+the operator focused a GTK 4 window, tapped F11 as a control, then held and
+released F12. GTK received the F11 press and release. The portal reported
+F12 activation and deactivation to the packaged assistant while GTK received
+neither F12 event. The assistant was signed out and capture stayed closed.
+Earlier [physical voice playback](#retire-interrupted-playback) qualified
+the spoken interruption on the preceding build.
 
 ### Generic MCP acceptance
 

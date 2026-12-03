@@ -58,6 +58,7 @@ applicable acceptance cases before implementing the behavior.
 | P2.2 | Transcript recovery verified with a transport fixture | Development gateway and pinned App Server, matching staged Linux candidate `sha256:c3fd180a880c6e5f9e100890bfe1e2155148cee30d5e18f936f361cd2fa280db` | Managed Codex, private PipeWire, generated speech, and simulated F12, December 3, 2026 | Withheld all user transcript notifications from one voice session. The controller retired the session, spoke a repeat prompt with capture off, and completed one task on the retry. | [Physical interruption and transcript recovery](desktop.md#physical-interruption-with-a-missing-command) |
 | P2.2 | Physical dispatch verified, playback failed | Staged Linux candidate `sha256:c3fd180a880c6e5f9e100890bfe1e2155148cee30d5e18f936f361cd2fa280db` | Managed Codex, physical audio and F12, December 3, 2026 | Playback stopped during the second hold while capture continued. Codex recorded `done`, but the operator heard the old report restart and missed the new result. The same executable separately restored F9 after a settings change and restart using a shortcut portal fixture. | [Physical command after interruption](desktop.md#physical-command-after-interruption) |
 | P2.2 | Physical playback and dispatch passed | Staged Linux candidate `sha256:e7680682897e54cb24e0c2c2abc767bf7560c36a5d676ae452c4db1d17d150ed` | Loopback WebRTC, managed Codex with generated speech, and a separate physical F12 trial, December 3, 2026 | The operator heard the report stop and stay stopped, then heard `done`. Capture stayed active through the interruption and closed on release. A fresh voice session announced the new outcome. | [Retire interrupted playback](desktop.md#retire-interrupted-playback) |
+| P2.1, P2.2, P2.5 | Local desktop acceptance passed | Staged Linux candidate `sha256:d16d26705566ec5ec1d9c9bf132f1df1128bc9abc50521210c40d140df865c67` | Offline Debian 13, system Chrome, private PipeWire, local Secret Service, loopback MCP, and the physical GNOME desktop, December 3, 2026 | The clean launch and synthetic sign-out used the embedded companion. Browser settings and a token-scoped watch survived restart. Pause stopped capture and reads, resume reconciled the watch, and the portal consumed physical F12 while the focused window received the F11 control. | [Settings and focused shortcut acceptance](desktop.md#settings-and-focused-shortcut-acceptance) |
 | P2.2 | Partial | Linux candidate `sha256:a203a5809139f85901be3ed734076b9c21ff068f318ea46400d4460e65f12bd8` and matching development gateway | Loopback WebRTC and managed Codex with simulated audio, December 3, 2026 | Received all 90 audio frames queued before WebRTC connected. With a four-second injected signaling delay, capture closed before connection and the generated command completed one task. | [Capture during connection startup](desktop.md#capture-during-connection-startup) |
 | P2.4 | Passed | Linux F12 candidate `sha256:ea0c7dfd0f0174431edbb9dcb00f297e47f94fea89181821247775c68e23bcb2` | Generated PCM and simulated shortcut; real managed Codex and desktop gateway, December 3, 2026 | The independent task completed while the first awaited input. A spoken status check left both tasks intact. A reply resumed the waiting task and both exact outcomes survived restart. | [Parallel voice acceptance](desktop.md#parallel-voice-acceptance) |
 | P2.5, P5.4 | Partial | Linux MCP candidate `sha256:5f46b3d5330a1910102de7864f6547234460e68a6000a02747c540ef06864ad4` | Managed Codex, actual isolated Secret Service, generated speech, and loopback MCP, December 3, 2026 | Two entries survived restart. Pause closed capture, an authorized lookup returned a spoken result with capture off, removal cleared both tokens, and the saved shortcut recovered. | [Generic MCP acceptance](desktop.md#generic-mcp-acceptance) |
@@ -146,13 +147,16 @@ applicable acceptance cases before implementing the behavior.
 
 ## Phase 2. Local voice desktop
 
-- [ ] **P2.1. Start the desktop candidate.** Launch the actual executable
+- [x] **P2.1. Start the desktop candidate.** Launch the actual executable
   as a regular user on a clean supported Linux machine. Verify embedded
   asset integrity and the absence of separately installed Node.js or Codex
   requirements. Complete managed ChatGPT sign-in, verify the connection
   state, then close the system browser. Inspect the bundle and running
   processes for browser dependencies.
-- [ ] **P2.2. Wake, talk, and interrupt.** Exercise the registered keyboard
+  [Fresh browser sign-in](desktop.md#fresh-sign-in-and-physical-f12-on-the-staged-executable)
+  and the [clean launch check](desktop.md#settings-and-focused-shortcut-acceptance)
+  establish the platform and account paths.
+- [x] **P2.2. Wake, talk, and interrupt.** Exercise the registered keyboard
   shortcut while another application is focused. Verify F12 does not trigger
   an action in that application.
   Confirm F12 is selected in a fresh profile. Change the binding in settings,
@@ -173,6 +177,9 @@ applicable acceptance cases before implementing the behavior.
   Hold the shortcut during voice connection startup, then release it before
   connection completes. Verify that capture closes immediately and the voice
   session receives the whole buffered utterance before command dispatch.
+  See the [focused shortcut](desktop.md#settings-and-focused-shortcut-acceptance),
+  [physical interruption](desktop.md#retire-interrupted-playback), and
+  [connection startup](desktop.md#capture-during-connection-startup) evidence.
 - [x] **P2.3. Speak independently.** Trigger a Codex question and a task
   outcome with the mic off and the browser closed. Verify speech is audible
   and capture stays closed. Let voice go idle and verify the session closes
@@ -182,7 +189,7 @@ applicable acceptance cases before implementing the behavior.
   still progresses. Answer the held question and verify it reaches the
   matching turn. Restart and verify restored status or an explicit
   interruption for each task.
-- [ ] **P2.5. Use the settings gateway.** Open the single local settings
+- [x] **P2.5. Use the settings gateway.** Open the single local settings
   page in the system browser. Verify controls for the shortcut, voice, persona,
   cadence, MCP services, account status, pause, and resume. Add and remove a
   service using its URL, required bearer token, and service instructions. Verify
@@ -190,7 +197,10 @@ applicable acceptance cases before implementing the behavior.
   missing token, a rejected token, and a server policy denial prevent execution
   even after tool discovery. Exercise invalid changes, unauthorized access or
   cross-origin writes, credential protection, and sign-out. Pause during
-  activity and verify capture and new dispatch stop. Resume and verify reconciliation.
+  activity and verify capture and new dispatch stop. Check the paused watch
+  status in settings, then resume and verify reconciliation. The
+  [assembled settings checks](desktop.md#settings-and-focused-shortcut-acceptance)
+  used loopback services. Live partner access remains in Phases 3 and 5.
 - [x] **P2.6. Continue the voice conversation.** Send an ordinary request and
   follow up using its earlier context after restarting. Confirm explicitly
   started work continues independently and its replies still target the exact

@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`e7680682897e54cb24e0c2c2abc767bf7560c36a5d676ae452c4db1d17d150ed`.
+`d16d26705566ec5ec1d9c9bf132f1df1128bc9abc50521210c40d140df865c67`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -55,10 +55,11 @@ local read-only tasks and uses bearer tokens for configured MCP services.
 See [desktop setup and permissions](desktop.md#build-and-start-the-local-candidate),
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
-The current candidate passed offline launch in Debian 13 and
+The current candidate passed the clean launch, browser settings, and
+[focused shortcut checks](desktop.md#settings-and-focused-shortcut-acceptance).
+The preceding candidate passed
 [physical playback interruption](desktop.md#retire-interrupted-playback).
-The operator heard the old report stop and the new result play. The loopback
-test verified that the next reply used a fresh voice session.
+The operator heard the old report stop and the new result play.
 An earlier development run verified
 [recovery from missing transcripts](desktop.md#physical-interruption-with-a-missing-command).
 Earlier staged builds verified
