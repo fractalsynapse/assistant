@@ -104,32 +104,36 @@ test('ArcNexus resumes a scoped execution cursor and falls back to the MCP timel
   const execution = 'execution-one';
   const cursor = (sequence, project = 'blue') => Buffer.from(JSON.stringify({ project, execution, sequence })).toString('base64url');
   const observations = [];
-  let streaming = true;
+  const since = ['4', '5', '6'];
+  const fallbackQueries = ['5', '7'];
+  const frame = (token, sequence) => `id: ${token}\nevent: observation\ndata: {"sequence":"${sequence}"}\n\n`;
+  const sse = (body) => new Response(body, { headers: { 'content-type': 'text/event-stream' } });
   const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'key', {
     feedOrigin: 'https://api.arc.example',
     async fetch(url, init) {
       if (String(url).startsWith('https://api.arc.example')) {
         assert.equal(String(url), 'https://api.arc.example/projects/blue/executions/execution-one/events');
-        assert.equal(init.headers['last-event-id'], cursor(streaming ? '4' : '5'));
-        if (!streaming) return new Response(null, { status: 406 });
-        const frame = (token) => `id: ${token}\nevent: observation\ndata: {"sequence":"5"}\n\n`;
-        return new Response(frame(cursor('5', 'another-project')) + frame(cursor('5')), { headers: { 'content-type': 'text/event-stream' } });
+        const previous = since.shift();
+        assert.equal(init.headers['last-event-id'], cursor(previous));
+        if (previous === '4') return sse(frame(cursor('5', 'another-project'), '5') + frame(cursor('5'), '5'));
+        if (previous === '5') return new Response(null, { status: 406 });
+        assert.equal(previous, '6');
+        return sse(frame(cursor('7'), '7') + frame(cursor('6'), '6') + 'event: gateway-unavailable\ndata: fixture\n\n');
       }
       return mcpFixture(init, (params) => {
+        const sequence = fallbackQueries.shift();
         assert.deepEqual(params, { name: 'read_execution_timeline', arguments: {
-          execution, after: { project: 'blue', execution, sequence: '5' },
+          execution, after: { project: 'blue', execution, sequence },
         } });
-        return { through: { project: 'blue', execution, sequence: '6' }, events: [{ sequence: '6' }] };
+        const next = String(Number(sequence) + 1);
+        return { through: { project: 'blue', execution, sequence: next }, events: [{ sequence: next }] };
       });
     },
   });
   const receive = (point) => observations.push(point);
-  await connector.timeline(execution, cursor('4'), receive, signal);
-  streaming = false;
-  await connector.timeline(execution, cursor('5'), receive, signal);
-  assert.deepEqual(observations, [
-    { cursor: cursor('5'), sequence: '5' }, { cursor: cursor('6'), sequence: '6' },
-  ]);
+  for (const sequence of ['4', '5', '6']) await connector.timeline(execution, cursor(sequence), receive, signal);
+  assert.deepEqual(fallbackQueries, []);
+  assert.deepEqual(observations, ['5', '6', '7', '8'].map((sequence) => ({ cursor: cursor(sequence), sequence })));
 });
 
 test('ArcNexus revalidates the exact native review before opening a scoped browser URL', async () => {
