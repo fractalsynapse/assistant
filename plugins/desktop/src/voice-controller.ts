@@ -55,6 +55,7 @@ export class VoiceController {
   #remoteOffered: string | undefined;
   #completion: LocalTask[] = [];
   #reporting = false;
+  #announcementPending = false;
 
   constructor(
     private readonly tasks: VoiceTasks,
@@ -193,7 +194,8 @@ export class VoiceController {
     if (/^(?:please )?repeat (?:the |my )?question[?.!]*$/i.test(text)) {
       const remote = this.watches?.reply;
       if (!this.tasks.question && remote) {
-        return this.#offerRemoteQuestion(remote.token, remote.source + ' asks. ' + remote.text);
+        await this.#offerRemoteQuestion(remote.token, remote.source + ' asks. ' + remote.text);
+        return;
       }
       this.#announced = undefined;
       return;
@@ -215,42 +217,55 @@ export class VoiceController {
   }
 
   async #announce(): Promise<void> {
-    if (this.#reporting || this.#input || !this.state.enabled()) return;
-    const question = this.tasks.question;
-    const completion = this.#completion[0];
-    const notice = this.watches?.notice;
-    if (question?.token === this.#announced && !completion && !notice) return;
-    if (!question && !completion && !notice) return;
+    this.#announcementPending = true;
+    if (this.#reporting || !this.#canAnnounce()) return;
     this.#reporting = true;
     try {
-      if (question && question.token !== this.#announced) {
-        const choices = question.choices.length ? ' Choices are ' + question.choices.join(', ') + '.' : '';
-        await this.voice.speak('A local task needs your input. ' + question.text + choices, () => {
-          const current = !this.#input && this.state.enabled() && this.tasks.question?.token === question.token;
-          if (current) this.#announced = question.token;
-          return current;
-        });
-      } else if (completion) {
-        const result = completion.status === 'completed'
-          ? ' finished.' + (completion.detail ? ' ' + completion.detail : '')
-          : ' could not finish.';
-        await this.voice.speak('Task ' + completion.label + result, () => {
-          if (this.#input || !this.state.enabled()) return false;
-          this.#completion.shift();
-          return true;
-        });
-      } else if (notice) {
-        await this.#announceWatch(notice);
+      while (this.#announcementPending && this.#canAnnounce()) {
+        this.#announcementPending = false;
+        if (await this.#announceNext()) this.#announcementPending = true;
       }
     } catch (error) {
-      if (question?.token === this.#announced) this.#announced = undefined;
       this.#error(error);
     } finally {
       this.#reporting = false;
     }
   }
 
-  async #announceWatch(notice: WatchNotice): Promise<void> {
+  #canAnnounce(): boolean {
+    return !this.#input && this.state.enabled();
+  }
+
+  async #announceNext(): Promise<boolean> {
+    const question = this.tasks.question;
+    if (question && question.token !== this.#announced) {
+      const choices = question.choices.length ? ' Choices are ' + question.choices.join(', ') + '.' : '';
+      let accepted = false;
+      await this.voice.speak('A local task needs your input. ' + question.text + choices, () => {
+        accepted = this.#canAnnounce() && this.tasks.question?.token === question.token;
+        return accepted;
+      });
+      if (accepted && this.state.enabled()) this.#announced = question.token;
+      return accepted;
+    }
+    const completion = this.#completion[0];
+    if (!completion) {
+      const notice = this.watches?.notice;
+      return notice ? this.#announceWatch(notice) : false;
+    }
+    const result = completion.status === 'completed'
+      ? ' finished.' + (completion.detail ? ' ' + completion.detail : '')
+      : ' could not finish.';
+    let accepted = false;
+    await this.voice.speak('Task ' + completion.label + result, () => {
+      accepted = this.#canAnnounce();
+      return accepted;
+    });
+    if (accepted) this.#completion.shift();
+    return accepted;
+  }
+
+  async #announceWatch(notice: WatchNotice): Promise<boolean> {
     const action = {
       question: ' needs your input. Open the platform to reply.',
       review: ' has a review waiting in the platform.' + (notice.reviewToken ? ' Say open the review to view it.' : ''),
@@ -258,16 +273,15 @@ export class VoiceController {
       failed: ' could not finish.',
     }[notice.kind];
     if (notice.replyToken) {
-      await this.#offerRemoteQuestion(notice.replyToken, notice.source + ' ' + notice.label + ' asks. ' + notice.text);
-      if (this.#remoteOffered === notice.replyToken) this.watches?.acknowledge(notice.key);
-      return;
+      const accepted = await this.#offerRemoteQuestion(notice.replyToken, notice.source + ' ' + notice.label + ' asks. ' + notice.text);
+      return accepted && this.watches?.acknowledge(notice.key) === true;
     }
     let accepted = false;
     await this.voice.speak(notice.source + ' ' + notice.label + action, () => {
-      accepted = !this.#input && this.state.enabled() && this.watches?.notice?.key === notice.key;
+      accepted = this.#canAnnounce() && this.watches?.notice?.key === notice.key;
       return accepted;
     });
-    if (accepted) this.watches?.acknowledge(notice.key);
+    return accepted && this.watches?.acknowledge(notice.key) === true;
   }
 
   #questionToken(): string | undefined {
@@ -275,13 +289,14 @@ export class VoiceController {
     return this.tasks.question?.token ?? (current === this.#remoteOffered ? current : undefined);
   }
 
-  async #offerRemoteQuestion(token: string, line: string): Promise<void> {
+  async #offerRemoteQuestion(token: string, line: string): Promise<boolean> {
     let current = false;
     await this.voice.speak(line + ' Say answer, then your reply.', () => {
-      current = !this.#input && this.state.enabled() && !this.tasks.question && this.watches?.reply?.token === token;
+      current = this.#canAnnounce() && !this.tasks.question && this.watches?.reply?.token === token;
       return current;
     });
     if (current) this.#remoteOffered = token;
+    return current;
   }
 
   async #answerRemote(token: string, text: string): Promise<void> {

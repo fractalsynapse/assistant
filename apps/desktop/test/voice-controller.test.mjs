@@ -200,6 +200,65 @@ test('the result of completed local work is spoken with the microphone closed', 
   assert.deepEqual(spoken, ['Task Find the release guide finished. Use version two.']);
 });
 
+test('announcements drain when multiple outcomes arrive during a speech submission', async () => {
+  const held = Promise.withResolvers();
+  const spoken = [];
+  let notice;
+  const watches = {
+    get notice() { return notice; },
+    list: () => [],
+    acknowledge(key) {
+      assert.equal(key, notice.key);
+      notice = undefined;
+      return true;
+    },
+  };
+  const controller = new VoiceController({ list: () => [] }, {
+    async speak(text, current) {
+      if (!current()) return;
+      spoken.push(text);
+      if (spoken.length === 1) await held.promise;
+    },
+  }, { capture() { assert.fail('An announcement opened the microphone'); } }, {
+    enabled: () => true, failure: (error) => { throw error; },
+  }, watches);
+  const completed = (id, detail) => ({ id, label: id, status: 'completed', detail, created: 0 });
+  controller.taskChanged(completed('Alpha', 'Ready.'));
+  controller.taskChanged(completed('Beta', 'Done.'));
+  notice = { key: 'terminal', kind: 'completed', source: 'ArcNexus', label: 'Run ab12' };
+  controller.taskChanged();
+  assert.deepEqual(spoken, ['Task Alpha finished. Ready.']);
+  held.resolve();
+  await delay(0);
+  assert.deepEqual(spoken, [
+    'Task Alpha finished. Ready.',
+    'Task Beta finished. Done.',
+    'ArcNexus Run ab12 finished.',
+  ]);
+  assert.equal(notice, undefined);
+});
+
+test('a failed speech submission keeps a local outcome for the next trigger', async () => {
+  const spoken = [];
+  const failures = [];
+  const controller = new VoiceController({ list: () => [] }, {
+    async speak(text, current) {
+      if (!current()) return;
+      if (!failures.length) throw new Error('Voice temporarily unavailable');
+      spoken.push(text);
+    },
+  }, { capture() { assert.fail('An announcement opened the microphone'); } }, {
+    enabled: () => true, failure: (error) => { failures.push(error.message); },
+  });
+  controller.taskChanged({ id: 'work', label: 'Work', status: 'completed', created: 0 });
+  await delay(0);
+  assert.deepEqual(failures, ['Voice temporarily unavailable']);
+  assert.deepEqual(spoken, []);
+  controller.taskChanged();
+  await delay(0);
+  assert.deepEqual(spoken, ['Task Work finished.']);
+});
+
 test('a spoken remote reply names its intent and retains the offered gate at shortcut press', async () => {
   const spoken = [];
   const answers = [];

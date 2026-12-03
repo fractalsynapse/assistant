@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`871ffa56264843771b90732b51bf7c971340e3c5050a7c2c5eae47cc4e8a7831`.
+`45708bb060e053178dc59384ae6fbce2f00cb7a017459f6b78894fa5ca9c0db6`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -55,11 +55,11 @@ local read-only tasks and uses bearer tokens for configured MCP services.
 See [desktop setup and permissions](desktop.md#build-and-start-the-local-candidate),
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
-Independent builds matched byte for byte and passed the offline launch
-in Debian 13. The [disconnect candidate](desktop.md#disconnect-and-credential-cleanup-acceptance)
+The candidate passed offline launch in Debian 13 and the
+[concurrent announcement check](desktop.md#concurrent-announcement-acceptance). The [disconnect candidate](desktop.md#disconnect-and-credential-cleanup-acceptance)
 qualified simulated token cleanup. The
 [audio candidate](desktop.md#playback-and-interruption-acceptance) qualified
-generated-speech interruption. The reproducible binary also passed the
+generated-speech interruption. The previous reproducible binary passed the
 [packaged combined simulation](desktop.md#packaged-combined-simulation)
 with managed Codex, generated speech, and loopback services. Physical playback clarity, live ArcNexus and
 Platfolio checks, and GitHub publication remain pending.
