@@ -211,8 +211,8 @@ are separate release increments.
 
 - **Wake and interrupt.** A shortcut registered by the desktop arms capture
   on the first hold. The configurable default is F12. Keydown opens the
-  microphone for direct input. User speech interrupts active task playback
-  playback without interrupting capture or unrelated work. Release, shortcut
+  microphone for direct input. Speaking over a task announcement stops playback
+  while capture and unrelated work continue. Release, shortcut
   session loss, pause, and shutdown close the microphone. Audio output can start
   independently to deliver an alert with the microphone closed. Close the
   speech session after its idle period without stopping the task monitor.

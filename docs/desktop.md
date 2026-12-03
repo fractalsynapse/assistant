@@ -85,7 +85,7 @@ must not start a task or reply to a request.
 Buffer the first 100 ms of audible output before starting PipeWire playback.
 Capture keeps its low latency. An interruption discards queued output and
 stops the speaker stream immediately. Consecutive announcements share the
-same speaker stream while playback remains allowed. In the recorded playback diagnostic,
+same speaker stream while playback remains allowed. In the playback diagnostic,
 the live packet stream had gaps up to 66 ms and the operator heard garbling.
 A fully buffered sample from the same voice sounded clear.
 
