@@ -57,6 +57,69 @@ test('managed sign-in exposes its pending link when the browser launch fails', a
   desktop.close();
 });
 
+test('sign-out waits for credential cleanup and restores verified status after failure', async (context) => {
+  const home = await mkdtemp(join(tmpdir(), 'assistant-logout-settings-'));
+  context.after(() => rm(home, { force: true, recursive: true }));
+  const notifications = [];
+  let account = { type: 'chatgpt' };
+  let failedRead = true;
+  let startLogout = Promise.withResolvers();
+  let logout = Promise.withResolvers();
+  const server = {
+    signal: new AbortController().signal,
+    onNotification(fn) { notifications.push(fn); return () => {}; },
+    async request(method) {
+      if (method === 'account/read') {
+        if (failedRead) throw new Error('Account unavailable');
+        return { account };
+      }
+      assert.equal(method, 'account/logout');
+      startLogout.resolve();
+      return logout.promise;
+    },
+  };
+  const desktop = new DesktopAccount(server, () => {});
+  context.after(() => desktop.close());
+  await assert.rejects(desktop.refresh());
+  assert.equal(desktop.status, 'Unavailable');
+  failedRead = false;
+  await desktop.refresh();
+  assert.equal(desktop.managed, true);
+  const store = await SettingsStore.open(join(home, 'settings.json'));
+  const local = await serveSettings(store, {
+    status: () => ({ account: desktop.status }),
+    change() {}, signIn: () => desktop.signIn(), signOut: () => desktop.signOut(),
+  });
+  context.after(() => local.close());
+  const { origin, hash } = new URL(local.url);
+  const headers = { origin, authorization: 'Bearer ' + hash.slice(1) };
+  const signOut = () => fetch(origin + '/api/sign-out', { method: 'POST', headers });
+
+  let result = signOut();
+  await startLogout.promise;
+  assert.equal(desktop.status, 'Signing out');
+  assert.equal(desktop.managed, false);
+  const overlapping = await fetch(origin + '/api/sign-in', { method: 'POST', headers });
+  assert.equal(overlapping.status, 503);
+  logout.reject(new Error('Could not remove credential'));
+  assert.equal((await result).status, 503);
+  assert.equal(desktop.status, 'Signed in');
+  assert.equal(desktop.managed, true);
+
+  startLogout = Promise.withResolvers();
+  logout = Promise.withResolvers();
+  result = signOut();
+  await startLogout.promise;
+  account = null;
+  notifications[0]({ method: 'account/updated' });
+  assert.equal(desktop.status, 'Signing out');
+  logout.resolve({});
+  const response = await result;
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).status.account, 'Signed out');
+  assert.equal(desktop.managed, false);
+});
+
 test('local settings need their browser credential and same-origin writes', async (context) => {
   const directory = await mkdtemp(join(tmpdir(), 'assistant-desktop-settings-'));
   context.after(() => rm(directory, { force: true, recursive: true }));

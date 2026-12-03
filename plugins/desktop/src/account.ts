@@ -17,13 +17,16 @@ export class DesktopAccount {
   #signingOut = false;
   #loginUrl: string | undefined;
   readonly #stop: () => void;
-  readonly #disconnect = () => this.#update('Unavailable', false);
+  readonly #disconnect = () => {
+    ++this.#revision;
+    this.#update('Unavailable', false);
+  };
 
   constructor(private readonly server: AppServer, private readonly change: () => void, private readonly launch = openBrowser) {
     this.#stop = server.onNotification(({ method, params }) => {
       if (!this.#signingOut && (method === 'account/updated' || method === 'account/login/completed')) {
         if (method === 'account/login/completed' && isRecord(params) && params.success === false) this.#loginUrl = undefined;
-        void this.refresh().catch(() => this.#update('Unavailable', false));
+        void this.refresh().catch(() => {});
       }
     });
     server.signal.addEventListener('abort', this.#disconnect, { once: true });
@@ -49,6 +52,9 @@ export class DesktopAccount {
           if (managed) this.#loginUrl = undefined;
           this.#update(managed ? 'Signed in' : this.#loginUrl ? 'Finish sign-in in your browser' : 'Signed out', managed);
         }
+      }, (error: unknown) => {
+        if (revision === this.#revision) this.#update('Unavailable', false);
+        throw error;
       });
     this.#reading = reading;
     const clear = () => { if (this.#reading === reading) this.#reading = undefined; };
@@ -57,6 +63,7 @@ export class DesktopAccount {
   }
 
   async signIn(): Promise<void> {
+    if (this.#signingOut) throw new Error('Sign-out is in progress');
     if (this.#status === 'Starting sign-in' || this.#status === 'Finish sign-in in your browser') return;
     this.#update('Starting sign-in', this.#managed);
     try {
@@ -78,18 +85,22 @@ export class DesktopAccount {
   }
 
   async signOut(): Promise<void> {
-    if (this.#signingOut) return;
+    if (this.#signingOut) throw new Error('Sign-out is in progress');
     ++this.#revision;
     this.#reading = undefined;
     this.#loginUrl = undefined;
     this.#signingOut = true;
     this.#update('Signing out', false);
     try {
-      await this.server.request('account/logout', {}, AbortSignal.timeout(6000));
+      // App Server can spend ten seconds revoking the token before local cleanup.
+      await this.server.request('account/logout', {}, AbortSignal.timeout(20_000));
+      this.#update('Signed out', false);
+    } catch (error) {
+      await this.refresh().catch(() => {});
+      throw error;
     } finally {
       this.#signingOut = false;
     }
-    await this.refresh();
   }
 
   close(): void {

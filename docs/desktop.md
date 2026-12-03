@@ -195,7 +195,12 @@ Codex work runs.
 If the system browser launcher does not display the sign-in page, use
 **Open ChatGPT sign-in** in settings. The protected settings page shows
 the link only while the managed login is pending and shows **Sign out**
-after the account is verified.
+after the account is verified. During sign-out, the assistant disables
+managed voice and waits for App Server to finish credential cleanup. If it
+cannot confirm sign-out, settings reports the error and reads the current
+account status again. Verify sign-out with an isolated profile and a delayed
+revocation response. Confirm the page shows Signed out and the profile's
+credential is gone, including after restarting the application.
 
 The packaged app uses the system's PipeWire tools and the XDG Global
 Shortcuts portal through the host's `gjs` runtime. Set the push-to-talk
@@ -509,6 +514,22 @@ left both records intact. The generated reply `green` resumed the first task.
 After a process restart, both task IDs and outcomes were unchanged and the
 microphone state was Off. The test used the embedded managed App Server,
 real SQLite, and simulated shortcut, capture, and playback devices.
+
+### Sign-out acceptance
+
+The Linux candidate with SHA-256
+`74e065bfb94a4f547d5761d83f4c52bf2e89744ada2a1c552d87a9e5829391d5`
+passed the offline verifier. With external networking disabled, the packaged
+entry point began with a synthetic signed-in profile. The authorized settings
+request removed its credential, reported Signed out with the microphone
+off, and preserved Signed out after restarting the executable.
+
+A development gateway using the same pinned App Server sent one synthetic
+revocation request to a loopback fixture. With a 7.2-second response delay,
+the settings gateway kept the microphone off, waited for cleanup, then
+confirmed sign-out. The failure regression verified that settings rejects
+overlapping sign-in and returns to the verified state if cleanup fails.
+The session and token in these checks were synthetic.
 
 ### Generic MCP acceptance
 

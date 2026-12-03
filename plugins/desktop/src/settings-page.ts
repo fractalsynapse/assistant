@@ -88,7 +88,7 @@ async function request(path, method, body) {
   const signedIn = state.status.account === 'Signed in';
   const link = field('open-sign-in');
   field('sign-out').hidden = !signedIn;
-  field('sign-in').hidden = signedIn || Boolean(state.status.loginUrl);
+  field('sign-in').hidden = signedIn || state.status.account === 'Signing out' || Boolean(state.status.loginUrl);
   link.hidden = !state.status.loginUrl;
   if (state.status.loginUrl) link.href = state.status.loginUrl;
   else link.removeAttribute('href');
