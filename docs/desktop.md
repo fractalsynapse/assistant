@@ -421,17 +421,21 @@ requests and stores no reply text. Use the native platform for manual
 follow-up.
 
 Keep that notice durable until speech accepts it. A later verified receipt
-can confirm an earlier uncertain delivery. Routine polling still stops for
-terminal watches. On startup or resume, a terminal watch from an earlier
-build can make a recovery read for an interrupted attempt that it still
-holds.
+can confirm an earlier uncertain delivery. On startup or resume, a
+terminal watch can check an interrupted attempt or an uncertain reply with
+a recorded operation ID. Once the exact receipt confirms the reply, later
+startups skip that recovery read. Routine polling stays stopped for
+terminal watches.
 
 Exercise an accepted guarded reply with its response interrupted before
 shutdown. Restart, verify the original receipt, and hear one confirmation
 with the microphone closed. Check a case where ArcNexus changes gates
 without proving delivery, and one where receipt evidence names the wrong
-request. Verify that a poll cannot announce an attempt that is still
-submitting, and that no recovery path repeats a write.
+request. Also close a report during its reply submission, then lose the
+response and the immediate receipt reads. Restart with the same terminal
+watch and require one confirmation from its matching receipt. Verify that
+a poll cannot announce an attempt that is still submitting and that no
+recovery path repeats a write.
 
 On December 3, 2026, the single-file Linux candidate
 `54ad62f9fbe509ae536739052e73496a548ca0caef1b7ee6f8ecf0a8f97c0197`
@@ -444,6 +448,26 @@ reached the simulated speaker with capture closed and was acknowledged.
 A second restart did not repeat the confirmation. The fixture recorded
 one write throughout. Gateway tests also exercised an ArcNexus gate change
 and a legacy journal with an interrupted attempt on a terminal watch.
+
+#### Confirm an uncertain reply on a terminal watch
+
+In the gateway regression, the Platfolio fixture accepted the guarded
+reply and closed the report while the write was still outstanding. It
+dropped the response and returned 503 for both immediate receipt reads.
+The journal retained the terminal watch and an uncertain operation. The
+earlier build skipped the receipt at startup. The fixed gateway found the
+matching operation on restart, offered one confirmation with capture off,
+and skipped the report on the next restart. The fixture received one write.
+
+On December 3, 2026, packaged executable
+`41c087b415301f14156b434b76b84ca01e66f0c328355319f1af3c474cf88977`
+configured an exact loopback watch through the settings gateway. The
+test seeded the same terminal watch and uncertain journal entry as the
+gateway regression. On startup, a managed ChatGPT session delivered the
+confirmation to the simulated speaker. The fixture recorded one recovery
+read and zero writes across two launches. Earlier generated-speech attempts
+stopped before submission, so the packaged check began at the persisted
+recovery state. Live reporter acceptance remains open.
 
 ### Guarded Platfolio replies
 
