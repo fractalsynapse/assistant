@@ -900,6 +900,36 @@ left the mic off. The keyboard and audio devices in this run were simulated.
 This verifies interruption through the managed voice path. A physical
 listening check is still required to judge clarity on the operator's devices.
 
+#### Private PipeWire capture and playback
+
+On December 3, 2026, staged candidate
+`0a56fce9296b475d7fe3468b109c3693efe66ea30c0efebfc4514d3b3685d981`
+ran with PipeWire 1.6.2 and WirePlumber 0.5.13. The test used a separate
+session with hardware monitors disabled, two null sinks, and a loopback
+source. The Assistant launched its normal `pw-cat` processes. A monitor
+recorded PCM from the virtual speaker. The keyboard events and speech
+were generated, the managed profile was reused, and the browser stayed
+closed.
+
+The Platfolio fixture's announcement produced audible PCM with no Assistant
+capture stream. The hold opened a real PipeWire capture stream. Playback
+continued during the initial fan-like noise, then stopped while capture was
+still active. That transition occurred 1.45 seconds after starting an
+injector whose first 1.15 seconds contained fan-like noise. This elapsed
+time includes graph and playback buffering. Release closed the capture
+stream. The spoken local task completed, and its response reached the
+speaker monitor.
+
+The first fixture looked for the process ID on the stream node. The
+corrected detector joined each stream to its owning PipeWire client.
+One standalone run then interrupted playback but produced no task.
+A separate instrumented development run showed a final transcript, task
+dispatch, and playback after release. Repeating the same scenario with
+the staged executable completed the full flow. Physical playback clarity,
+a physical shortcut press on this candidate, and fresh managed sign-in
+remain open. This test measured audio and timing without measuring token
+or billing usage.
+
 ### Concurrent announcement acceptance
 
 The Linux candidate with SHA-256
