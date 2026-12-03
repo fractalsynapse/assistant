@@ -347,3 +347,21 @@ simultaneous profiles used fixture identities. Platfolio remains responsible
 for any future hosted deployment.
 [GitHub release](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.1) ·
 [Passing release run](https://github.com/fractalsynapse/assistant/actions/runs/47140109162)
+
+The expanded `npm run verify:compose -- <published-image-reference>` check
+passed against the same digest on Docker Compose v5.6.0. The image probe
+found an empty `/data`, no default account file or deployment profile, and
+an unsigned-in real App Server. A queued item produced no journal record
+or receipt after three rejected startup attempts covering profile version,
+capability selection, and missing sign-in.
+
+Two separate Compose projects used the same image digest with different
+named volumes. The first profile used the scoped lookup capability and
+committed its isolated record. The second waited for input. The first
+profile could not answer the second profile's request. A second worker instance
+could not take ownership of the second profile's volume while it was running. The second worker exited with code zero, recovered its exact
+request, accepted the answer, and restarted with one durable commit. Both
+profiles retained exactly one receipt under their own scope and stopped cleanly.
+These two workloads used a local scripted App Server with external network
+access disabled. The maintainer confirmed one managed ChatGPT test account
+is available, leaving the two-account qualification open.

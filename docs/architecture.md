@@ -354,7 +354,7 @@ owners rework those surfaces.
 | Repository and decision procedure | [Project instructions](../AGENTS.md), [configuration guide](project-configuration.md), and [scaffold maintenance policy](MAINTAINING.md). |
 | Verification and evidence | [Scaffold validation guide](validation.md) and [current scaffold validation results](validation-results.md). Record product acceptance near the gateway and shared contract designs as they are introduced. |
 | Package, profile, and compatibility reference | [Package API](../packages/agent/README.md), [downstream qualification](foundation-evidence.md#downstream-qualification-design), and [worker profiles](worker.md). Link each published version to its supported adapters and profiles. |
-| Shipping and recovery | [Worker registry and Platfolio handoff](worker.md#github-release-and-platfolio-handoff), [Linux distribution and recovery](desktop.md#linux-distribution-and-recovery). |
+| Shipping and recovery | [Worker registry and Platfolio handoff](worker.md#github-release-and-platfolio-handoff), [worker recovery](worker.md#recover-or-roll-back), [Linux distribution and recovery](desktop.md#linux-distribution-and-recovery). |
 | Design decisions | Record decisions in the section or contract they change. Split a decision into its own indexed document if it needs rationale and evidence beyond that section. |
 
 ### Reference checkouts
