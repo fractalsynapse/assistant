@@ -2,8 +2,9 @@
 
 **Status.** Target architecture. The Linux voice prototype has demonstrated
 ChatGPT sign-in, a spoken Codex question, and an answer captured with a side
-mouse button. The npm package, published OCI image, standalone executable, and
-application integrations are proposed deliverables.
+mouse button. The desktop uses a configurable, system-registered keyboard
+shortcut for production push-to-talk. The [checklist](checklist.md) tracks
+verification of each deliverable.
 
 The project gives people a single voice assistant for work that happens in
 several places. Platfolio and ArcNexus continue to run their own workflows.
@@ -208,11 +209,11 @@ are separate release increments.
 
 ### Voice, settings, and task monitoring
 
-- **Wake and interrupt.** A configured mouse button other than left or
-  right arms capture while held. With no immediate speech, optionally say
+- **Wake and interrupt.** A shortcut registered by the desktop arms capture
+  on the first hold. The configurable default is F12. With no immediate speech, optionally say
   “How can I help?” or announce a waiting question. User speech interrupts
-  playback without interrupting capture or unrelated work. Release, device
-  loss, pause, and shutdown close the microphone. Audio output can start
+  playback without interrupting capture or unrelated work. Release, shortcut
+  session loss, pause, and shutdown close the microphone. Audio output can start
   independently to deliver an alert with the microphone closed. Close the
   speech session after its idle period without stopping the task monitor.
 - **Watch and notify.** Keep a durable personal list keyed by connection,
@@ -228,7 +229,7 @@ are separate release increments.
   its own workflow or turn. Other workflows and the voice interface stay
   available. Account and permission checks belong to the connector and host.
 - **Control and configure.** Serve one page on a loopback-only, locally
-  authorized settings gateway. Configure the button, voice and persona,
+  authorized settings gateway. Configure the shortcut, voice and persona,
   monitoring cadence, and connected accounts. Show availability and provide
   connection, pause, and resume controls. Pausing closes capture and stops new
   local dispatch and notifications. Remote work stays with the platforms.
@@ -300,7 +301,7 @@ dependent evidence.
 | --- | --- |
 | **Shared contracts and npm** | A clean downstream fixture installs the candidate package, composes its exported Cordis plugins, and executes a batch to a recorded outcome. Tests cover rejected capabilities, stale input, overlapping claims, cancellation and disposal, interleaved Codex events, and disconnect recovery. Each advertised Cordis version has a host composition test. |
 | **Worker image** | Run the candidate image by immutable identity in Docker Compose. Test two profiles, readiness, invalid config, graceful stop, durable restart, and isolated scope. Verify a meaningful managed Codex run and pull the released GHCR digest for the final Compose check. |
-| **Desktop binary** | On a clean supported machine, launch the shipped file with no separately installed Node.js or Codex and no bundled browser. Complete managed sign-in. With the settings browser closed, exercise side-button capture, greeting interruption, two concurrent tasks, and a spoken alert with the microphone off. Restart and recover watched tasks. Verify disconnect, permission loss, and pause. |
+| **Desktop binary** | On a clean supported machine, launch the shipped file with no separately installed Node.js or Codex and no bundled browser. Complete managed sign-in. With the settings browser closed, exercise the registered shortcut, greeting interruption, two concurrent tasks, and a spoken alert with the microphone off. Restart and recover watched tasks. Verify disconnect, permission loss, and pause. |
 | **Platform connectors** | With test identities, watch one ArcNexus receipt and one Platfolio report concurrently. Exercise replay and polling, a valid clarification, stale and wrong-scope rejection, and a lost response after a write. Verify that per-task holds leave other work running. Exercise review approval separately before enabling voice writes for that operation. |
 
 ## Adoption sequence

@@ -93,6 +93,13 @@ export class VoiceController {
     if (input.ready) this.#schedule(input);
   }
 
+  cancelCapture(): void {
+    const input = this.#input;
+    if (!input) return;
+    this.#clear(input);
+    this.voice.interrupt();
+  }
+
   transcript(text: string, final: boolean): void {
     const input = this.#input;
     if (!input || !this.state.enabled()) return;

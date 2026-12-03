@@ -6,7 +6,7 @@ import { InvalidDesktopSettings, type DesktopSettings, type SettingsStore } from
 import { page, script } from './settings-page.js';
 
 interface SettingsActions {
-  status(): { account: string; microphone: string; voice: string; mouse?: string; loginUrl?: string };
+  status(): { account: string; microphone: string; voice: string; shortcut?: string; loginUrl?: string };
   change(settings: DesktopSettings): void;
   signIn(): Promise<void>;
   signOut(): Promise<void>;

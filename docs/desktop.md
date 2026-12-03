@@ -1,7 +1,7 @@
 # Linux desktop
 
 The desktop gateway composes a settings server, Codex task coordinator,
-Linux mouse input, and a browser-free voice transport. Its intended
+Linux shortcut input, and a browser-free voice transport. Its intended
 boundary is the single Linux executable described in the
 [architecture](architecture.md#desktop-runtime-and-single-file-distribution).
 The worker retains a separate release cadence and artifact.
@@ -19,12 +19,54 @@ and verifies its digest before starting it.
 | **Settings** | Bind only to loopback. The settings page can load without a credential and carries no user data. API reads and updates require the session credential supplied in the settings URL fragment. Reject foreign origins and invalid settings. Persist settings across restart. |
 | **Managed sign-in** | Open the Codex OAuth URL in the system browser. Track the account state without transmitting credentials to the page or recording them in task state. Reconcile account and pause changes while the browser is closed. |
 | **Local work** | Start two real Codex turns with the read-only task policy. A blocking question on one allows the other to complete. A delayed answer can target only the captured question. Reload marks lost local turns interrupted and retains their prior status history. |
-| **Audio** | Negotiate App Server WebRTC v3 with the qualified Node peer. PCM playback uses the user's PipeWire session. Starting and releasing a non-primary mouse button opens and closes PCM capture. Voice input can cut the greeting on the speaker. Repeat with settings closed and verify no capture during autonomous alerts. |
+| **Audio** | Negotiate App Server WebRTC v3 with the qualified Node peer. PCM playback uses the user's PipeWire session. Starting and releasing the desktop shortcut opens and closes PCM capture. Voice input can cut the greeting on the speaker. Repeat with settings closed and verify no capture during autonomous alerts. |
 | **Artifact** | Launch the SEA from a clean supported host. It includes the pinned App Server executable, its notices, the settings assets, and the Node runtime. It uses the host's PipeWire and input devices. Verify managed sign-in and a real sandboxed task from the packaged entry point. |
 
-Use the physical side-button test for the capture and playback claims.
+Use the registered shortcut on the target desktop for the capture and playback claims.
 Protocol fixtures can establish routing, deduplication, cancellation, and
 recovery. See [Phase 2 acceptance](checklist.md#phase-2-local-voice-desktop).
+
+### Global keyboard shortcut
+
+The side-button trial opened the microphone and also affected the focused
+application. Production push-to-talk registers a shortcut through the XDG
+Global Shortcuts portal. The default for new profiles is F12. Edit the
+shortcut in settings and approve the binding in the operating system when
+prompted. Updates keep an existing saved shortcut. Display the binding the
+desktop granted. Keep capture closed
+while approval is pending or unavailable. Begin capture on activation and
+close it on deactivation, a changed binding, portal loss, or pause.
+For hosts that require application identity, the executable creates a hidden
+Assistant desktop entry in the user's XDG applications directory. The portal
+uses that entry to label this application's permission prompt.
+
+During the first global-shortcut test, activation opened capture and the
+desktop did not deliver a usable release. The test process and its capture
+stream were stopped and the operating system microphone indicator cleared.
+Bound each capture to 15 seconds. If release is missing or the shortcut
+session ends, discard that utterance and close capture. Ignore repeated
+activations until the desktop reports release or the shortcut is rebound.
+The first hold starts capture once the shortcut is registered and the
+assistant is signed in and active. Releasing the key closes capture without
+changing the assistant's enabled setting.
+The keyboard-only test on GNOME 50.1 saw repeated activation and no release
+for Ctrl+Alt+Space. F9 delivered both activation and release in the same
+desktop session.
+
+Holding Escape while pressing and releasing F1 produced both F1 events in
+a focused GTK 4 diagnostic window on GNOME 50.1. A keyboard-only request
+for the same combination returned zero registered shortcuts from the
+Global Shortcuts portal. Its trigger format accepts one key with optional
+standard modifiers. [XDG shortcut format](https://specifications.freedesktop.org/shortcuts/latest/)
+
+The F12 keyboard-only test verified the initial tap and a second press and
+release on GNOME 50.1. The focused GTK test window received neither F12 event.
+
+Exercise the shortcut with another application focused. Verify that ordinary
+typing and mouse interaction leave the microphone closed, activation opens
+it, and release closes it. Change the binding in settings and verify that
+the former binding has stopped activating the assistant. Confirm the separate
+speaker path with the microphone closed. [XDG Global Shortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html)
 
 ## Remote watch acceptance design
 
@@ -56,7 +98,7 @@ ArcNexus receipt store checks the gate and operator together when recording
 an answer. Treat acceptance as queued for processing until the workflow's
 own result arrives.
 
-The remote question announcement says how to answer. Hold the side button
+The remote question announcement says how to answer. Hold the keyboard shortcut
 and say “answer,” followed by the reply. Say “repeat the question” to hear
 the current question again. Local Codex questions retain their direct reply
 behavior.
@@ -88,7 +130,7 @@ replacement and another reporter's submission.
 ### Native review handoff
 
 Offer a browser handoff when ArcNexus has a typed review and an approved web
-origin. Capture the offered review when the side button is pressed. On the
+origin. Capture the offered review when the shortcut is pressed. On the
 explicit “open the review” command, verify the current gate and its proposal
 or objective revision. For an architecture review, fetch the proposal by its
 exact execution and proposal ID and verify its baseline. Open the native
@@ -134,10 +176,10 @@ If the system browser launcher does not display the sign-in page, use
 the link only while the managed login is pending and shows **Sign out**
 after the account is verified.
 
-The packaged app uses the system's PipeWire tools and mouse event device.
-If more than one mouse device is available, pass its mouse-only event
-path with `--mouse`. Choose a non-primary push-to-talk button in settings.
-Press it, speak, and release it. For example, say “Start a task to summarize
+The packaged app uses the system's PipeWire tools and the XDG Global
+Shortcuts portal through the host's `gjs` runtime. Set the push-to-talk
+shortcut in settings if you want to change F12.
+Hold it, speak, and release it. For example, say “Start a task to summarize
 the files in this directory,” or “What is running?” When a task asks for
 input, the next hold targets the request that was current at press time.
 Pause in settings to close the microphone gate and voice session.
@@ -263,6 +305,10 @@ with the memory store and a temporary Postgres 18.7 instance. OpenAPI,
 generated types, TypeScript, route parity, and the shared declaration
 baseline checks passed. The Platfolio change awaits integration by its
 maintainer. Live account, platform review, and physical audio checks remain.
+In a separate local gateway run, the real desktop adapter submitted the
+guarded reply over HTTP as the scoped reporter. The test dropped the
+accepted response, and the adapter confirmed the exact reply in the report
+history without sending a second write.
 
 ### Managed sign-in on the Linux executable
 
@@ -276,3 +322,23 @@ started in an isolated fresh profile, and the operator confirmed browser
 sign-in. The status API reported Signed in with the microphone off. The
 same bytes also started in a network-disabled Debian 13 container with no
 external Node.js or Codex installation.
+The operator heard a separate test announcement with microphone capture
+disabled. During the global-shortcut trial on GNOME 50.1, the portal
+registered Ctrl+Alt+Space and delivered activation. The keyboard-only
+follow-up delivered repeated activations and no deactivation on release.
+The voice test process was stopped and the operator confirmed the OS
+microphone indicator cleared.
+
+The safer test build has SHA-256
+`476bd116cadd5c8028496eed52c0c87e50a5b290b6563db32bdcad47bfe39424`.
+All 45 tests passed with a real App Server handshake, and the executable
+started in the offline Debian 13 container. The local keyboard-only F9
+probe showed both press and release while keeping microphone capture closed.
+
+The F12 candidate has SHA-256
+`9d4ca75236e0958d7173e91b4ec085fd60b001cf101be4fecc68a45c785e77ec`.
+All 45 tests passed, and the executable started in a network-disabled Debian
+13 container. The test build still required a tap before the first hold. It
+reported the microphone Off for the tap, Listening during the next hold, and
+Off on release. The operator heard neither a greeting nor a reply. The spoken
+trial created no local task. The test process and capture stream were stopped.
