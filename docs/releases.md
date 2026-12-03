@@ -60,6 +60,9 @@ watch connection with managed Codex and loopback Platfolio. It restored
 the watch records after upgrade, completed a sibling watch, and deduplicated
 the access notice after restart. See
 [watch access notices](desktop.md#when-a-watched-service-denies-access).
+The same staged executable passed
+[private PipeWire capture and playback](desktop.md#private-pipewire-capture-and-playback)
+with generated speech and real PipeWire streams.
 The preceding candidate verified
 [reply recovery after restart](desktop.md#recover-a-reply-interrupted-by-restart).
 The prior staged candidate verified the
