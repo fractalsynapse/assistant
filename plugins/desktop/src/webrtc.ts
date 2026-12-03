@@ -74,7 +74,6 @@ export class VoicePeer {
   }
 
   allowPlayback(): void {
-    this.audio.interrupt();
     this.#playbackAllowed = true;
   }
 

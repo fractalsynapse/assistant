@@ -210,8 +210,9 @@ are separate release increments.
 ### Voice, settings, and task monitoring
 
 - **Wake and interrupt.** A shortcut registered by the desktop arms capture
-  on the first hold. The configurable default is F12. With no immediate speech, optionally say
-  “How can I help?” or announce a waiting question. User speech interrupts
+  on the first hold. The configurable default is F12. Request “How can I help?”
+  on keydown when greetings are enabled. Playback uses the configured voice
+  as soon as the connection is ready. User speech interrupts
   playback without interrupting capture or unrelated work. Release, shortcut
   session loss, pause, and shutdown close the microphone. Audio output can start
   independently to deliver an alert with the microphone closed. Close the

@@ -13,6 +13,8 @@ export interface VoiceLink {
   close(): Promise<void>;
 }
 
+export type VoiceTranscriptKind = 'delta' | 'final' | 'handoff';
+
 export class RealtimeVoice implements VoiceLink {
   #opening: Promise<void> | undefined;
   #closing: Promise<void> | undefined;
@@ -28,7 +30,7 @@ export class RealtimeVoice implements VoiceLink {
     private readonly server: AppServer,
     private readonly audio: AudioDevice,
     private readonly settings: () => Readonly<DesktopSettings>,
-    private readonly transcript: (text: string, final: boolean) => void,
+    private readonly transcript: (text: string, kind: VoiceTranscriptKind) => void,
     private readonly state: (state: string) => void,
   ) {
     this.#unsubscribe = server.onNotification((message) => this.#observe(message));
@@ -145,9 +147,12 @@ export class RealtimeVoice implements VoiceLink {
       return;
     }
     if (method === 'thread/realtime/transcript/done' && params.role === 'user' && typeof params.text === 'string') {
-      this.transcript(params.text, true);
+      this.transcript(params.text, 'final');
     } else if (method === 'thread/realtime/transcript/delta' && params.role === 'user' && typeof params.delta === 'string') {
-      this.transcript(params.delta, false);
+      this.transcript(params.delta, 'delta');
+    } else if (method === 'thread/realtime/itemAdded' && isRecord(params.item) &&
+        params.item.type === 'handoff_request' && typeof params.item.input_transcript === 'string') {
+      this.transcript(params.item.input_transcript, 'handoff');
     }
     if (method.startsWith('thread/realtime/transcript/')) this.#touch();
   }
