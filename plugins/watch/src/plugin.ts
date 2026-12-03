@@ -64,6 +64,7 @@ export class WatchService {
 
   status() { return { connections: [...this.store.connections(), ...this.#linked.values()], watches: this.list() }; }
   list() { return this.#monitor.list(); }
+  watchCurrent(source: string, scope?: string) { return this.#monitor.watchCurrent(source, scope); }
   get notice() { return this.#monitor.notice; }
   get reply() { return this.#monitor.reply; }
   get review() { return this.#monitor.review; }

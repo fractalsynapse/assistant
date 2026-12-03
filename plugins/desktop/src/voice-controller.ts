@@ -1,5 +1,5 @@
 import { SpeechActivity, type AudioDevice } from './audio.js';
-import type { WatchNotice, WatchReplyResult, WatchStatus } from '../../watch/src/contracts.js';
+import type { WatchCurrentResult, WatchNotice, WatchReplyResult, WatchStatus } from '../../watch/src/contracts.js';
 import type { LocalQuestion } from './input-request.js';
 import type { VoiceLink, VoiceTranscriptKind } from './realtime-voice.js';
 import type { LocalTask } from './task-store.js';
@@ -29,6 +29,7 @@ interface VoiceWatches {
   acknowledge(key: string): boolean;
   answer(token: string, text: string): Promise<WatchReplyResult>;
   reviewLink(token: string): Promise<string | undefined>;
+  watchCurrent?(source: string, scope?: string): Promise<WatchCurrentResult>;
 }
 
 interface Utterance {
@@ -213,6 +214,9 @@ export class VoiceController {
         task.label + (task.status === 'waiting' ? ' is waiting for you.' : ' is running.'),
       ).join(' ') : 'No tasks are running.');
     }
+    const follow = /^(?:please )?watch (?:my |the )?current arc ?nexus workflow(?: in project ([a-z0-9_-][a-z0-9._-]{0,127}))?$/
+      .exec(transcriptKey(text));
+    if (follow) return this.#watchCurrent(follow[1]);
     const task = /^(?:please )?start (?:a )?task(?: to)?[,:]?\s+(.+)$/is.exec(text)?.[1];
     if (task) {
       this.tasks.start(task);
@@ -241,6 +245,34 @@ export class VoiceController {
       return;
     }
     await this.voice.speak('Say start a task, followed by what to do, or ask what is running.');
+  }
+
+  async #watchCurrent(scope?: string): Promise<void> {
+    const result = await this.watches?.watchCurrent?.('ArcNexus', scope);
+    if (!this.#canAnnounce()) return;
+    let message: string;
+    switch (result?.outcome) {
+      case 'added':
+        message = 'I am watching the current ArcNexus workflow in project ' + result.scope + '.';
+        break;
+      case 'already-watching':
+        message = 'I am already watching that ArcNexus workflow.';
+        break;
+      case 'ambiguous':
+        message = scope
+          ? 'More than one ArcNexus connection matches that project. Choose the connection in settings.'
+          : 'Which ArcNexus project? Say watch my current ArcNexus workflow in project, followed by its name.';
+        break;
+      case 'no-connection':
+        message = 'No configured ArcNexus connection matches. Check your MCP services in settings.';
+        break;
+      case 'no-workflow':
+        message = 'There is no active ArcNexus workflow in that project.';
+        break;
+      default:
+        message = 'I could not check the current ArcNexus workflow.';
+    }
+    await this.voice.speak(message, () => this.#canAnnounce());
   }
 
   async #announce(): Promise<void> {

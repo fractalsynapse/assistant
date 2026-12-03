@@ -49,6 +49,15 @@ export class ArcNexusWatch implements WatchAdapter {
     return snapshot(id, await this.#call('read_workflow', { id: exactId(id) }, cancellation));
   }
 
+  async current(cancellation: AbortSignal): Promise<string | undefined> {
+    const current = await this.#call('current_workflow', {}, cancellation);
+    if (isRecord(current) && current.receipt === null) return;
+    if (!isRecord(current) || !isRecord(current.receipt)) throw new Error('Current ArcNexus workflow unavailable');
+    const id = exactId(requiredText(current.receipt.id) ? current.receipt.id : '');
+    const { state } = snapshot(id, current.receipt);
+    if (state === 'running' || state === 'waiting') return id;
+  }
+
   async answer(id: string, gate: string, text: string, signal: AbortSignal): Promise<WatchSnapshot> {
     if (!requiredText(gate) || !requiredText(text)) throw new Error('An exact gate and ordinary reply are required');
     const result = await this.#call('answer_workflow', { id: exactId(id), gate, answer: text }, signal);
@@ -92,7 +101,7 @@ export class ArcNexusWatch implements WatchAdapter {
     }
   }
 
-  async #call(tool: 'read_workflow' | 'answer_workflow' | 'read_architecture_proposal' | 'read_execution_timeline',
+  async #call(tool: 'current_workflow' | 'read_workflow' | 'answer_workflow' | 'read_architecture_proposal' | 'read_execution_timeline',
               args: Record<string, unknown>, cancellation: AbortSignal): Promise<unknown> {
     const signal = readSignal(cancellation);
     const call = async (client: Client, active: AbortSignal) => {

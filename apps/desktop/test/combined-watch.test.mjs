@@ -46,6 +46,10 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
         });
         if (req.method === 'notifications/initialized') return new Response(null, { status: 202 });
         assert.equal(req.method, 'tools/call');
+        if (req.params.name === 'current_workflow') {
+          assert.deepEqual(req.params.arguments, {});
+          return send({ content: [], structuredContent: { canSubmit: true, receipt: arc } });
+        }
         assert.equal(req.params.arguments.id, receipt);
         if (req.params.name === 'answer_workflow') {
           assert.deepEqual(req.params.arguments, { id: receipt, gate: arcGate.id, answer: 'west' });
@@ -98,9 +102,6 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   const { connections: [, reporter] } = await post('/api/connections', {
     kind: 'platfolio', origin: 'https://support.example', scope: site, credential: 'reporter-fixture',
   });
-  await post('/api/watches', { connection: operator.id, task: receipt });
-  await post('/api/watches', { connection: reporter.id, task: report });
-
   let microphone = 'Off';
   const spoken = [];
   const localWork = [];
@@ -125,8 +126,11 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
     await delay(820);
   };
   await watch.resume();
-  await delay(0);
-  assert.match(spoken.at(-1), /ArcNexus.*Which region/);
+  await talk('Watch my current ArcNexus workflow in project demo.');
+  assert.deepEqual(watch.list().map(({ identity }) => identity), [{ connection: operator.id, scope: 'demo', id: receipt }]);
+  assert.ok(spoken.some((message) => /watching.*ArcNexus.*demo/i.test(message)));
+  assert.ok(spoken.some((message) => /ArcNexus.*Which region/.test(message)));
+  await post('/api/watches', { connection: reporter.id, task: report });
   await talk('start a task to say ready');
   assert.deepEqual(localWork, ['say ready']);
   assert.equal(watch.reply.source, 'ArcNexus');

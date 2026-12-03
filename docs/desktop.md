@@ -197,6 +197,34 @@ reached the announcement before a shortcut fixture error prevented input.
 Correcting the fixture delivered the simulated F12 press and release. Both
 checks used loopback services and kept physical audio closed.
 
+### Start an ArcNexus watch by voice
+
+Say “Watch my current ArcNexus workflow.” If multiple operator connections
+are configured, add “in project” and the project scope shown in settings.
+When several connections share that scope, choose the specific connection
+in settings. The Assistant asks the operator endpoint for its current active
+workflow, keeps the exact receipt, and follows that receipt until completion.
+A repeat request for the same receipt keeps one watch. A scoped lookup that
+returns no active workflow leaves the watch list unchanged.
+
+Exercise the complete transcript at the desktop voice gateway. Verify that
+an ambiguous connection choice makes no lookup, an empty or terminal current
+result makes no watch, and pause or removal discards an unfinished lookup.
+After a successful lookup, change the server's current workflow and verify
+the stored receipt remains the one monitored, including after restart.
+Complete a pending question from that receipt while another task proceeds.
+
+On December 3, 2026, the standalone Linux candidate
+`8b4ed18fecd36833480715244695e42de00242bb9f7153760f6f940e65755f5e`
+resolved a generated “Watch my current ArcNexus workflow” command through
+managed ChatGPT and a loopback operator MCP service. After the service
+switched its current workflow, the desktop sent one spoken answer to the
+original receipt's exact gate. Restart restored that same watch without
+redetermining the current workflow or submitting the answer again.
+Companion tests verified an empty or terminal current response, an
+ambiguous connection, cancellation on pause, and a simultaneous local task.
+Capture and playback used simulated devices.
+
 ### Monitor and adapter contracts
 
 The monitor stores connection, scope, and task identities independently of

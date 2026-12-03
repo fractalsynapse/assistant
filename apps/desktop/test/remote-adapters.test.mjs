@@ -48,6 +48,25 @@ test('ArcNexus uses scoped MCP and distinguishes a native review from a question
   await assert.rejects(connector.read(id, signal), /exact receipt/);
 });
 
+test('ArcNexus current workflow resolves an active receipt and ignores retained outcomes', async () => {
+  let receipt = null;
+  const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'key', {
+    async fetch(_url, init) {
+      return mcpFixture(init, (params) => {
+        assert.deepEqual(params, { name: 'current_workflow', arguments: {} });
+        return { canSubmit: true, receipt };
+      });
+    },
+  });
+  assert.equal(await connector.current(signal), undefined);
+  receipt = { id, request: { command: 'task_run' }, state: 'finished', outcome: { kind: 'round', completed: true } };
+  assert.equal(await connector.current(signal), undefined);
+  receipt = { ...receipt, state: 'running' };
+  assert.equal(await connector.current(signal), id);
+  receipt = { ...receipt, id: 'not-a-receipt' };
+  await assert.rejects(connector.current(signal), /exact UUID/);
+});
+
 test('ArcNexus receipt feed validates scope and exact receipt hints', async () => {
   let hints = 0;
   const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'test-operator', {

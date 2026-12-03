@@ -27,6 +27,7 @@ export interface WatchAdapter {
   readonly source: string;
   readonly scope: string;
   read(id: string, signal: AbortSignal): Promise<WatchSnapshot>;
+  current?(signal: AbortSignal): Promise<string | undefined>;
   follow?(id: string, hint: () => void, signal: AbortSignal): Promise<void>;
   timeline?(execution: string, cursor: string | undefined, receive: (point: TimelinePoint) => void, signal: AbortSignal): Promise<void>;
   answer?(id: string, request: string, text: string, signal: AbortSignal, operation: string): Promise<WatchSnapshot>;
@@ -49,6 +50,10 @@ export interface WatchNotice {
   replyToken?: string;
   reviewToken?: string;
 }
+
+export type WatchCurrentResult =
+  | { outcome: 'added' | 'already-watching'; scope: string }
+  | { outcome: 'ambiguous' | 'no-connection' | 'no-workflow' | 'unavailable' };
 
 export type WatchReplyResult = 'queued' | 'stale' | 'unavailable' | 'uncertain' | 'uncertain-open' | 'uncertain-moved';
 
