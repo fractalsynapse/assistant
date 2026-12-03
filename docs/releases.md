@@ -65,7 +65,8 @@ The [concurrent announcement candidate](desktop.md#concurrent-announcement-accep
 verified queued speech submission. The [disconnect candidate](desktop.md#disconnect-and-credential-cleanup-acceptance)
 qualified simulated token cleanup. The
 [audio candidate](desktop.md#playback-and-interruption-acceptance) qualified
-generated-speech interruption. The previous reproducible binary passed the
+generated-speech interruption. The current reproducible binary passed the
 [packaged combined simulation](desktop.md#packaged-combined-simulation)
-with managed Codex, generated speech, and loopback services. Physical playback clarity, live ArcNexus and
-Platfolio checks, and GitHub publication remain pending.
+with managed Codex, generated speech, and loopback services. Physical playback
+clarity, live ArcNexus and Platfolio checks, and GitHub publication remain
+pending.
