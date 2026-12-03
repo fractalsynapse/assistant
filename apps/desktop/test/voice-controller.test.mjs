@@ -198,8 +198,11 @@ test('an exact voice handoff dispatches user words once and a conflicting handof
   await controller.pause();
 });
 
-for (const prefix of ['', 'Start a task to say ready']) {
-  const scenario = prefix ? 'an unfinished segment after a final' : 'a transcript fragment alone';
+for (const [scenario, prefix, fragment] of [
+  ['captured speech without a transcript', '', ''],
+  ['a transcript fragment alone', '', 'West'],
+  ['an unfinished segment after a final', 'Start a task to say ready', 'West'],
+]) {
   test(scenario + ' asks for a repeat with capture closed', async (context) => {
     context.mock.timers.enable({ apis: ['setTimeout'] });
     const closing = Promise.withResolvers();
@@ -229,7 +232,7 @@ for (const prefix of ['', 'Start a task to say ready']) {
     if (prefix) controller.transcript(prefix, 'final');
     controller.release();
     await Promise.resolve();
-    controller.transcript('West', 'delta');
+    if (fragment) controller.transcript(fragment, 'delta');
     context.mock.timers.tick(750);
     assert.deepEqual(answers, []);
     assert.equal(closes, 0);
