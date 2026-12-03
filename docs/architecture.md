@@ -256,12 +256,13 @@ require their own verified configuration. Platfolio's current support API
 retains a separate scoped setup until its public MCP and identity contract
 is available.
 
-For example, “Start a local task to summarize these changes and tell me when
-the ArcNexus release is ready” creates a local Codex task and adds a remote
-watch. The voice adapter passes the request to the coordinator. Each task
-can progress, wait for input, and finish independently. The coordinator
-hands concise event summaries back to the voice adapter when there is
-something to say.
+“Watch my current ArcNexus workflow” uses the authorized operator scope to
+resolve its current active workflow to an exact receipt. With multiple
+connections, the user supplies a project or selects a connection in settings.
+The monitor saves the selected receipt and follows it through reconciliation,
+even if another workflow becomes current. A separate spoken request can
+start local Codex work in parallel. The coordinator sends each task's
+questions and outcomes back to the voice adapter.
 
 ### Remote connectors
 

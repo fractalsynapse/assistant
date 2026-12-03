@@ -60,6 +60,66 @@ test('scoped watches recover and deduplicate durable notices across restart', as
   assert.equal(recovered.notice, undefined);
 });
 
+test('watching current resolves one scope and stores only its exact selected receipt', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-current-watch-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'watches.sqlite');
+  const probes = [];
+  const watched = [];
+  let selected = arc.id;
+  let hold = false;
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const adapters = new Map([
+    [arc.connection, {
+      source: 'ArcNexus', scope: arc.scope,
+      async current() { probes.push(arc.scope); return selected; },
+      async read(id) { watched.push(id); return { label: 'Build', state: 'running' }; },
+    }],
+    ['operator-b', {
+      source: 'ArcNexus', scope: 'project-b',
+      async current(signal) {
+        probes.push('project-b');
+        if (hold) {
+          started.resolve(signal);
+          return pending.promise;
+        }
+      },
+      async read() { assert.fail('An unselected scope was watched'); },
+    }],
+  ]);
+  const monitor = new WatchMonitor(new WatchStore(path), adapters);
+  t.after(() => monitor.close());
+  await monitor.resume();
+  assert.deepEqual(await monitor.watchCurrent('ArcNexus'), { outcome: 'ambiguous' });
+  const duplicate = adapters.get(arc.connection);
+  adapters.set('another-operator-a', duplicate);
+  assert.deepEqual(await monitor.watchCurrent('ArcNexus', arc.scope), { outcome: 'ambiguous' });
+  adapters.delete('another-operator-a');
+  assert.deepEqual(await monitor.watchCurrent('ArcNexus', 'incorrect'), { outcome: 'no-connection' });
+  assert.deepEqual(probes, []);
+  assert.deepEqual(await monitor.watchCurrent('ArcNexus', 'project-b'), { outcome: 'no-workflow' });
+  assert.deepEqual(await monitor.watchCurrent('ArcNexus', 'PROJECT-A'), { outcome: 'added', scope: arc.scope });
+  assert.deepEqual(await monitor.watchCurrent('ArcNexus', arc.scope), { outcome: 'already-watching', scope: arc.scope });
+  assert.deepEqual(monitor.list().map(({ identity }) => identity), [arc]);
+  hold = true;
+  const lookup = monitor.watchCurrent('ArcNexus', 'project-b');
+  const signal = await started.promise;
+  monitor.pause();
+  assert.equal(signal.aborted, true);
+  pending.resolve('other-receipt');
+  assert.deepEqual(await lookup, { outcome: 'unavailable' });
+  monitor.close();
+
+  selected = 'new-current';
+  const restored = new WatchMonitor(new WatchStore(path), adapters);
+  t.after(() => restored.close());
+  await restored.resume();
+  assert.deepEqual(restored.list().map(({ identity }) => identity), [arc]);
+  assert.ok(watched.length > 0 && watched.every((id) => id === arc.id));
+  assert.deepEqual(probes, ['project-b', arc.scope, arc.scope, 'project-b']);
+});
+
 test('periodic reads pause, abort stale requests and resume with a fresh read', async (t) => {
   let count = 0;
   let pending;

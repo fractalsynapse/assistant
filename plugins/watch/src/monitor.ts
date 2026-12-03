@@ -1,4 +1,6 @@
-import type { WatchAdapter, WatchIdentity, WatchNotice, WatchReplyResult, WatchRequest, WatchSnapshot, WatchStatus } from './contracts.js';
+import type {
+  WatchAdapter, WatchCurrentResult, WatchIdentity, WatchNotice, WatchReplyResult, WatchRequest, WatchSnapshot, WatchStatus,
+} from './contracts.js';
 import type { StoredWatch, WatchStore } from './store.js';
 import { WatchSubscription } from './subscription.js';
 
@@ -36,6 +38,29 @@ export class WatchMonitor {
     if (!this.#adapter(identity)) throw new Error('Watch is outside the connection scope');
     if (!identity.id.trim() || identity.id.length > 200) throw new Error('Invalid watch identity');
     return this.store.add(identity);
+  }
+
+  async watchCurrent(source: string, scope?: string): Promise<WatchCurrentResult> {
+    const session = this.#session;
+    if (!session) return { outcome: 'unavailable' };
+    const matches = [...this.adapters].filter(([, adapter]) => adapter.current && adapter.source === source &&
+      (scope === undefined || adapter.scope.toLowerCase() === scope.toLowerCase()));
+    const selected = matches[0];
+    if (!selected) return { outcome: 'no-connection' };
+    if (matches.length > 1) return { outcome: 'ambiguous' };
+    const [connection, adapter] = selected;
+    const signal = this.#connectionSignal(connection, session.signal);
+    let id: string | undefined;
+    try {
+      id = await adapter.current!(signal);
+    } catch {
+      return { outcome: 'unavailable' };
+    }
+    if (signal.aborted || this.adapters.get(connection) !== adapter) return { outcome: 'unavailable' };
+    if (!id) return { outcome: 'no-workflow' };
+    const added = this.add({ connection, scope: adapter.scope, id });
+    if (added) void this.reconcile().catch((error: unknown) => this.options.failed?.(error));
+    return { outcome: added ? 'added' : 'already-watching', scope: adapter.scope };
   }
 
   list(): readonly WatchStatus[] {
