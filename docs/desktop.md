@@ -132,9 +132,12 @@ Physical shortcut timing and playback clarity remain open.
 Some App Server v3 turns emit user transcript fragments and a client
 handoff without a final transcript. Accept the handoff only when its text
 matches the user fragments from the current capture. Use the user words
-for routing and allow a subsequent final transcript to replace the fallback
-before dispatch. A conflicting handoff or an unfinished fragment alone
-must not start a task or reply to a request. If the capture ends with
+for routing and give the final transcript the same 5.5-second window as
+unfinished fragments. A timely final replaces the fallback. If only the
+corroborated handoff is available at the deadline, retire the voice session
+before routing it so its late final cannot enter another hold. A conflicting
+handoff or an unfinished fragment alone must not start a task or reply to
+a request. If the capture ends with
 an unfinished fragment, allow up to 5.5 seconds for completion after
 the last fragment. This also applies when an earlier segment was
 finalized. On timeout, stop the voice session to retire its pending
@@ -144,8 +147,11 @@ microphone off. A quiet hold needs no reply.
 The controller acceptance check supplies a confirmed segment followed
 by a partial reply and a late final from the old session. Require the
 repeat prompt, no dispatch, and acceptance of a fully transcribed reply
-on the next hold. Also check a fragment followed by a timely final to
-verify that the ordinary reply path stays intact.
+on the next hold. Check that a corroborated handoff waits for a delayed final
+and routes once. Check that a fallback retires its session before routing.
+For packaged acceptance, start a task that asks a question, complete an
+independent task, and answer the first question in the next hold. Require
+exactly those two tasks and the answer on the original request.
 
 On December 3, 2026, a generated spoken reply reached managed App Server
 v3 as a fragment without a final transcript or corroborating handoff.
@@ -159,6 +165,22 @@ a task while a later fragment remains open. In a separate launch through the
 single-file candidate's default embedded App Server, a generated command
 completed one local task and delivered audio with capture closed. These
 checks used simulated audio devices and no live partner services.
+
+#### Late final between holds
+
+The staged MCP candidate routed a corroborated handoff before the final
+transcript arrived. In an instrumented replay, App Server sent the independent
+command's final four seconds after its handoff. The final arrived during the
+next hold and combined with the spoken answer, creating a third task while
+the original question stayed open.
+
+On December 3, 2026, staged executable
+`cc0d12083b5648f2478db5709f0cf0c3671125e14feecca2de2f47eb0c0e53a8`
+passed the same three-hold sequence with managed Codex, the embedded App
+Server, generated speech, private PipeWire, and simulated F12 events. The
+question reached voice playback with capture closed. The independent task
+completed while the question waited. The next hold delivered “Please use
+green” to the original request, and the store recorded exactly two tasks.
 
 ### Playback and interruption
 
