@@ -330,6 +330,7 @@ export class VoiceController {
       review: ' has a review waiting in the platform.' + (notice.reviewToken ? ' Say open the review to view it.' : ''),
       completed: ' finished.',
       failed: ' could not finish.',
+      'access-denied': ' could not be checked. Check the service connection and permissions in settings.',
       'reply-queued': ' queued your reply.',
       'reply-uncertain-open': ' still shows the question as open. I could not confirm your reply. Check the task in the platform.',
       'reply-uncertain-moved': ' has moved on from the question. I could not confirm your reply. Check the task in the platform.',

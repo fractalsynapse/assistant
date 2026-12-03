@@ -1,16 +1,17 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { requireServiceAccess } from './http-access.js';
 
 export async function useMcpClient<T>(endpoint: URL, authorization: string, signal: AbortSignal,
                                       http: typeof fetch, action: (client: Client) => Promise<T>): Promise<T> {
   signal.throwIfAborted();
   const transport = new StreamableHTTPClientTransport(endpoint, {
     requestInit: { headers: { authorization } },
-    fetch: (input, init) => {
+    fetch: async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
       if (url !== endpoint.href) throw new Error('MCP endpoint changed');
       const active = init?.signal ? AbortSignal.any([signal, init.signal]) : signal;
-      return http(input, { ...init, signal: active, redirect: 'error' });
+      return requireServiceAccess(await http(input, { ...init, signal: active, redirect: 'error' }));
     },
   });
   const client = new Client({ name: 'assistant-desktop', version: '0.1.0' });

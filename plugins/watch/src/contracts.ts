@@ -53,7 +53,7 @@ export interface WatchNotice {
   key: string;
   source: string;
   label: string;
-  kind: WatchRequest['kind'] | WatchOutcome | `reply-${WatchReplyRecovery}`;
+  kind: WatchRequest['kind'] | WatchOutcome | 'access-denied' | `reply-${WatchReplyRecovery}`;
   text?: string;
   replyToken?: string;
   reviewToken?: string;

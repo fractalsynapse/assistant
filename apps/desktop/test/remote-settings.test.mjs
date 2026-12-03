@@ -337,3 +337,70 @@ test('an accepted Platfolio reply interrupted by shutdown is confirmed once afte
   assert.equal(writes, 1);
   assert.ok(!(await readFile(join(dir, 'watch.sqlite'))).includes(answer));
 });
+
+
+test('a denied watch alerts once across restart and another watch keeps working', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-watch-access-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const secrets = new Map();
+  const sites = ['https://support-a.example', 'https://support-b.example'];
+  const id = '719893e0-90f6-4d69-af00-04281832eba9';
+  let refused = 0;
+  let sibling = 'received';
+  const options = {
+    vault: {
+      async get(key) { return secrets.get(key); },
+      async set(key, value) { secrets.set(key, value); },
+      async clear(key) { secrets.delete(key); },
+    },
+    async http(url, init) {
+      assert.equal(init.method, 'GET');
+      const first = url.origin === sites[0];
+      if (first && refused) return new Response(null, { status: refused });
+      const history = [{ id, by: 'maintainer', status: 'needs-clarification', message: 'Which color?' }];
+      return Response.json([{ id, site: url.origin, status: first ? 'needs-clarification' : sibling, history }], {
+        headers: { 'x-platfolio-support-reply-guard': 'question-id-v1' },
+      });
+    },
+  };
+  const current = await gateway(t, dir, options);
+  for (const site of sites) {
+    const added = await current.request('/api/connections', { kind: 'platfolio', origin: site, scope: site, credential: 'fixture' });
+    const { remote } = await added.json();
+    const connection = remote.connections.find(({ origin }) => site === origin).id;
+    assert.equal((await current.request('/api/watches', { connection, task: id })).status, 200);
+  }
+  await current.watch.resume();
+  const question = current.watch.notice;
+  assert.equal(question.kind, 'question');
+  assert.equal(current.watch.acknowledge(question.key), true);
+  assert.ok(current.watch.reply);
+
+  refused = 503;
+  await current.watch.resume();
+  assert.equal(current.watch.notice, undefined);
+  refused = 401;
+  sibling = 'closed';
+  await current.watch.resume();
+  const denied = current.watch.notice;
+  assert.equal(denied.kind, 'access-denied');
+  assert.match(denied.label, /Support report/);
+  assert.equal(current.watch.reply, undefined);
+  assert.deepEqual(current.watch.list().map(({ status }) => status), ['unavailable', 'completed']);
+  assert.equal(current.watch.acknowledge(denied.key), true);
+  assert.equal(current.watch.notice.kind, 'completed');
+  assert.equal(current.watch.acknowledge(current.watch.notice.key), true);
+  await current.close();
+
+  const restored = await gateway(t, dir, options);
+  await restored.watch.resume();
+  assert.equal(restored.watch.notice, undefined);
+  refused = 0;
+  await restored.watch.resume();
+  assert.ok(restored.watch.reply);
+  assert.equal(restored.watch.notice, undefined);
+  refused = 403;
+  await restored.watch.resume();
+  assert.equal(restored.watch.notice.kind, 'access-denied');
+  assert.notEqual(restored.watch.notice.key, denied.key);
+});
