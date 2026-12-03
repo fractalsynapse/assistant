@@ -738,6 +738,31 @@ decision. The desktop checks each requested tool against the scoped catalog,
 executes admitted calls, and feeds their results back to the task as data.
 This uses ordinary App Server turns with the one embedded executable.
 
+#### Remove a service during an active lookup
+
+Hold a permitted read-only response at a loopback MCP endpoint. Remove
+its service through the settings gateway while Codex waits for the tool.
+Verify the transport closes, the task receives an unavailable result, and
+the held payload stays out of its result. A task using a second MCP endpoint
+should still complete. Verify the removed connection ID cannot make another
+request, including if the same endpoint is added again with a new token.
+
+The settings gateway test observed the pending socket close on removal.
+The other endpoint continued to answer with its own token. Re-adding the
+original URL assigned a new ID, and the existing task could send no further
+request through the old ID.
+
+On December 3, 2026, the staged Linux executable
+`5b35c720a75e24ee50397acea1c7bb8f8b4cf19bab73134561e0137d50b8c622`
+passed the same case with real managed Codex, generated audio, an isolated
+Secret Service session, and two loopback MCP endpoints. Codex began a
+read-only lookup of the primary release guide. Removing the service in
+settings closed the pending HTTP connection before the fixture released
+its response. The completed task reported the guide unavailable and
+recorded none of the held text. A second spoken task returned the backup
+guide from the remaining service with its own bearer token. Capture was
+closed after each hold.
+
 #### Refresh services during a conversation
 
 The prior staged binary retained the conversation's project nickname after
