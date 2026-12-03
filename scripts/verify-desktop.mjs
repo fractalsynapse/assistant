@@ -20,6 +20,8 @@ const smoke = [
   "grep -Fq 'Node.js LICENSE' /tmp/notices",
   '/assistant --state-dir /tmp/assistant-state --workspace /tmp --doctor',
   'test "$(find /tmp/assistant-state/companion -type f | wc -l)" -eq 1',
+  'test -f /tmp/assistant-state/desktop-task-models.json && test ! -x /tmp/assistant-state/desktop-task-models.json',
+  `grep -Fq '"tool_mode":"direct"' /tmp/assistant-state/desktop-task-models.json`,
   'printf "%s  %s\\n" "$1" "$2" | sha256sum --check --status',
 ].join('\n');
 const companion = '/tmp/assistant-state/companion/codex-app-server-' + upstream.sha256.slice(0, 12);

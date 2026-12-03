@@ -10,7 +10,7 @@ import { desktopPlugin } from '../../../plugins/desktop/src/plugin.js';
 import { SettingsStore } from '../../../plugins/desktop/src/settings.js';
 import { mcpPlugin } from '../../../plugins/mcp/src/plugin.js';
 import { watchPlugin } from '../../../plugins/watch/src/plugin.js';
-import { codexExecutable } from './asset.js';
+import { desktopAssets } from './asset.js';
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
@@ -46,7 +46,7 @@ async function main(): Promise<void> {
   process.once('SIGINT', interrupt);
   process.once('SIGTERM', interrupt);
   try {
-    const executable = await codexExecutable(directory, values.codex);
+    const { executable, taskProfile } = await desktopAssets(directory, values.codex);
     const codexHome = resolve(values['codex-home'] ?? join(directory, 'codex'));
     await mkdir(codexHome, { recursive: true, mode: 0o700 });
     const workspace = resolve(values.workspace ?? process.cwd());
@@ -58,7 +58,7 @@ async function main(): Promise<void> {
     });
     await root.use(mcpPlugin, { path: join(directory, 'mcp.sqlite') });
     await root.use(desktopPlugin, {
-      stateDirectory: directory, workspace, settings,
+      stateDirectory: directory, workspace, settings, taskProfile,
       registerShortcut: !values.doctor && !values.announce,
       codex: {
         executable, args: values['codex-cli'] ? ['app-server'] : [], cwd: workspace,
