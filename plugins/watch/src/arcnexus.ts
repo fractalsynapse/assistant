@@ -2,7 +2,7 @@ import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { isRecord } from '../../codex/src/protocol.js';
 import { useMcpClient } from '../../mcp/src/client.js';
 import type { TimelinePoint, WatchAdapter, WatchRequest, WatchSnapshot } from './contracts.js';
-import { ArcNexusFeed, decodeCursor, verifiedCursor } from './arcnexus-feed.js';
+import { ArcNexusFeed, decodeCursor, verifiedCursor, type FeedHttp } from './arcnexus-feed.js';
 import { authorization, exactId, readSignal, requiredText, trustedOrigin, type Credential } from './remote-http.js';
 
 const workflowLabels = new Map([
@@ -15,7 +15,7 @@ type OperatorAccess = (signal: AbortSignal,
   action: (client: Client, signal: AbortSignal) => Promise<unknown>) => Promise<unknown>;
 
 export function operatorProject(url: URL): string | undefined {
-  const scope = /^\/projects\/([^/]+)\/mcp$/.exec(url.pathname)?.[1];
+  const scope = /^(?:\/api)?\/projects\/([^/]+)\/mcp$/.exec(url.pathname)?.[1];
   if (scope && projectPattern.test(scope)) return scope;
 }
 
@@ -29,18 +29,22 @@ export class ArcNexusWatch implements WatchAdapter {
   readonly #operator: OperatorAccess | undefined;
 
   constructor(origin: string, readonly scope: string, private readonly credential: Credential | undefined,
-              options: { fetch?: typeof fetch; feedOrigin?: string; webOrigin?: string; operator?: OperatorAccess } = {}) {
+              options: { fetch?: typeof fetch; feedOrigin?: string; webOrigin?: string; operator?: OperatorAccess; webGateway?: FeedHttp } = {}) {
     if (!projectPattern.test(scope)) throw new Error('Invalid ArcNexus project');
     this.#operator = options.operator;
     this.#endpoint = new URL('/projects/' + encodeURIComponent(scope) + '/mcp', trustedOrigin(origin));
     this.#http = options.fetch ?? fetch;
-    if (options.feedOrigin && credential) {
-      const feed = new ArcNexusFeed(trustedOrigin(options.feedOrigin), scope, credential, this.#http);
+    const gateway = options.webGateway;
+    const feedOrigin = gateway ? origin : options.feedOrigin;
+    if (feedOrigin && (gateway || credential)) {
+      const feed = new ArcNexusFeed(trustedOrigin(feedOrigin), scope, gateway ? undefined : credential,
+        gateway ?? this.#http, gateway ? '/api' : '');
       this.follow = feed.follow.bind(feed);
       this.timeline = (execution, cursor, receive, signal) => this.#timeline(feed, execution, cursor, receive, signal);
     }
-    if (options.webOrigin) {
-      const browser = trustedOrigin(options.webOrigin);
+    const webOrigin = gateway ? origin : options.webOrigin;
+    if (webOrigin) {
+      const browser = trustedOrigin(webOrigin);
       this.reviewLink = (id, request, signal) => this.#review(browser, id, request, signal);
     }
   }

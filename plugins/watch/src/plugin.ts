@@ -13,7 +13,7 @@ import { SecretServiceVault, type CredentialVault } from '../../mcp/src/vault.js
 interface WatchPluginOptions {
   path: string;
   vault?: CredentialVault;
-  mcp?: Pick<McpService, 'list' | 'onChange' | 'use'>;
+  mcp?: Pick<McpService, 'list' | 'onChange' | 'use' | 'getAtOrigin'>;
   http?: typeof fetch;
   cadenceMs?(): number;
   failed?(error: unknown): void;
@@ -171,6 +171,9 @@ export class WatchService {
       this.#linked.set(id, { id, kind: 'arcnexus', origin, scope, mcp: true });
       this.#adapters.set(id, new ArcNexusWatch(origin, scope, undefined, {
         operator: (signal, action) => mcp.use(id, signal, action),
+        ...(endpoint.pathname.startsWith('/api/') ? {
+          webGateway: (url, init) => mcp.getAtOrigin(id, url, init),
+        } : {}),
       }));
     }
     for (const id of this.#linked.keys()) {

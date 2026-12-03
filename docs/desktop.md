@@ -220,8 +220,11 @@ An ArcNexus operator endpoint added through **MCP services** is available
 in the watch picker under its project scope. Use the exact workflow receipt
 ID. The watch adapter verifies the MCP operator identity and receipt before
 creating the watch. It borrows the saved token and sends it only to the
-configured endpoint. This setup polls for changes and leaves feed and native
-review origins to separately qualified connector setup. Removing the MCP
+configured MCP endpoint. Use `/api/projects/{project}/mcp` when a single
+ArcNexus web gateway serves MCP, the existing API feeds under `/api`,
+and the native review pages. A scoped receipt read must succeed before
+the desktop starts a feed. The existing `/projects/{project}/mcp` setup
+polls for changes. Removing the MCP
 service disables its watches immediately. Re-adding the same URL creates a
 new identity that cannot inherit old watches or pending replies.
 
@@ -232,6 +235,12 @@ operator identity and an unreadable receipt before creating a watch. Confirm
 an exact receipt appears after restart, then remove its service, interrupt
 any pending work, and verify the second operator remains available. Re-add
 the first URL and require a new watch for it.
+
+For the shared web gateway, add only the MCP URL, token, and instructions.
+Verify one feed hint refreshes a previously read receipt, and that an
+unverified operator or receipt opens no feed. Require the same-origin
+native review link without credentials. On removal verify the feed
+closes and the sibling MCP-only watch remains active.
 
 On December 3, 2026, the standalone Linux candidate
 `045fa0b8ec5553bdc2797ffc334dd34a4ac2280b8e6c4eb3b81ec483c357510b`
@@ -251,6 +260,27 @@ the watch after restart without repeating the reply. The first voice attempt
 reached the announcement before a shortcut fixture error prevented input.
 Correcting the fixture delivered the simulated F12 press and release. Both
 checks used loopback services and kept physical audio closed.
+
+#### Shared ArcNexus web gateway rehearsal
+
+On December 3, 2026, the staged Linux executable
+`ec6955a1d8ef961210a2be98b97b1eb4225c7de106689045cca7ecf97d444643`
+used the protected three-field settings form's API to connect to an
+isolated gateway over loopback HTTP. A local reverse proxy mapped
+`/api/projects/fixture/mcp` to the ArcNexus MCP server. The same origin
+served the reference Web app and its existing API proxy. The gateways
+used ArcNexus `ca3070f`, PostgreSQL 18.7, and a scoped fixture operator.
+
+The desktop opened the receipt feed after verifying the saved watch.
+A committed review changed the receipt. The feed prompted an exact
+MCP refresh, and managed Codex spoke the review announcement through
+a simulated speaker with capture closed. A generated “open the review”
+command sent the exact project and receipt URL to the browser launcher.
+The URL served the reference browser shell without the MCP bearer header.
+Removing the service closed the feed and marked its watch unavailable.
+A gateway test also rejected a cross-origin feed and verified that a
+plain MCP-only connection kept working after removal. Deployed URL
+routing and platform sign-in remain pending.
 
 ### Start an ArcNexus watch by voice
 

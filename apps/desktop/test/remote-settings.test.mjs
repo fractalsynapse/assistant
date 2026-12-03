@@ -37,7 +37,7 @@ async function gateway(t, dir, options) {
     await root.fiber.dispose();
   };
   t.after(close);
-  return { watch, request, close };
+  return { watch, mcp, request, close };
 }
 
 test('Cordis watch service is configured through the protected settings gateway', async (t) => {
@@ -86,10 +86,14 @@ test('an operator MCP service provides an exact revocable watch through ordinary
   const receipt = '719893e0-90f6-4d69-af00-04281832eba9';
   const wrongReceipt = '719893e0-90f6-4d69-af00-04281832eba8';
   const readStarted = Promise.withResolvers();
+  const feeds = [];
+  let workflowReads = 0;
+  let reviewReady = false;
+  const operatorOrigin = 'https://operator.example';
   const paths = new Map([
-    ['https://operator.example/projects/example/mcp', { token: 'operator-token', name: 'arcnexus-operator' }],
+    [operatorOrigin + '/api/projects/example/mcp', { token: 'operator-token', name: 'arcnexus-operator' }],
     ['https://sibling.example/projects/sibling/mcp', { token: 'sibling-token', name: 'arcnexus-operator' }],
-    ['https://unrelated.example/projects/custom/mcp', { token: 'unrelated-token', name: 'plain-mcp-server' }],
+    ['https://unrelated.example/api/projects/custom/mcp', { token: 'unrelated-token', name: 'plain-mcp-server' }],
     ['https://guide.example/mcp', { token: 'guide-token', name: 'guide' }],
   ]);
   let interruptRead = false;
@@ -101,6 +105,18 @@ test('an operator MCP service provides an exact revocable watch through ordinary
     },
     async http(input, options) {
       const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname.endsWith('/commands/' + receipt)) {
+        assert.equal(url.href, operatorOrigin + '/api/projects/example/commands/' + receipt);
+        assert.equal(options.redirect, 'error');
+        assert.equal(new Headers(options.headers).get('authorization'), 'Bearer operator-token');
+        assert.ok(workflowReads);
+        let respond;
+        const feed = new ReadableStream({ start(controller) { respond = controller; } });
+        feeds.push({ signal: options.signal, hint: () => respond.enqueue(new TextEncoder().encode(
+          'event: receipt\ndata: ' + JSON.stringify({ id: receipt }) + '\n\n',
+        )) });
+        return new Response(feed, { headers: { 'content-type': 'text/event-stream' } });
+      }
       const fixture = paths.get(url.href);
       assert.ok(fixture);
       assert.equal(new Headers(options.headers).get('authorization'), 'Bearer ' + fixture.token);
@@ -123,7 +139,12 @@ test('an operator MCP service provides an exact revocable watch through ordinary
           else options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
         });
       }
-      return send({ content: [], structuredContent: { id: receipt, request: { command: 'task_run' }, state: 'running' } });
+      if (fixture.token === 'operator-token') workflowReads++;
+      const gate = { id: 'review', question: 'Review the objective',
+        review: { id: 'objective', revision: 'version-1', drafts: [] } };
+      return send({ content: [], structuredContent: { id: receipt, request: { command: 'task_run' },
+        ...(reviewReady && fixture.token === 'operator-token' ? { state: 'waiting', gate } : { state: 'running' }),
+      } });
     },
   };
 
@@ -145,9 +166,15 @@ test('an operator MCP service provides an exact revocable watch through ordinary
   assert.equal(operator.scope, 'example');
   assert.equal(operator.mcp, true);
   assert.equal(secrets.size, 4);
+  await assert.rejects(
+    current.mcp.getAtOrigin(operator.id, new URL('https://foreign.example/api/projects/example/commands/' + receipt),
+      { signal: AbortSignal.timeout(1000) }),
+    /outside its configured origin/,
+  );
   await post('/api/watches', { connection: unrelated.id, task: receipt }, 400);
   await post('/api/watches', { connection: operator.id, task: wrongReceipt }, 400);
   assert.equal(current.watch.list().length, 0);
+  assert.equal(feeds.length, 0);
   await post('/api/watches', { connection: operator.id, task: receipt });
   await post('/api/watches', { connection: sibling.id, task: receipt });
   await current.close();
@@ -155,6 +182,19 @@ test('an operator MCP service provides an exact revocable watch through ordinary
   await current.watch.resume();
   assert.deepEqual(current.watch.list().map(({ identity, status }) => [identity.connection, status]),
     [[operator.id, 'running'], [sibling.id, 'running']]);
+  const review = Promise.withResolvers();
+  const detach = current.watch.onChange(() => {
+    if (current.watch.notice?.kind === 'review') review.resolve(current.watch.notice);
+  });
+  t.after(detach);
+  const initialReads = workflowReads;
+  reviewReady = true;
+  feeds.at(-1).hint();
+  const notice = await review.promise;
+  assert.equal(workflowReads, initialReads + 1);
+  assert.equal(current.watch.acknowledge(notice.key), true);
+  assert.equal(await current.watch.reviewLink(notice.reviewToken),
+    operatorOrigin + '/plan/?project=example&receipt=' + receipt);
 
   interruptRead = true;
   const refreshing = current.watch.resume();
@@ -162,12 +202,13 @@ test('an operator MCP service provides an exact revocable watch through ordinary
   await post('/api/mcp-services/remove', { id: operator.id });
   await refreshing;
   assert.equal(signal.aborted, true);
+  assert.equal(feeds.at(-1).signal.aborted, true);
   assert.equal(secrets.has(operator.id), false);
   assert.deepEqual(current.watch.list().map(({ status }) => status), ['unavailable', 'running']);
   assert.equal(current.watch.status().connections.some(({ id }) => id === operator.id), false);
   interruptRead = false;
-  const restored = await add('https://operator.example/projects/example/mcp');
-  const replacement = restored.mcp.find(({ url }) => url === 'https://operator.example/projects/example/mcp');
+  const restored = await add(operatorOrigin + '/api/projects/example/mcp');
+  const replacement = restored.mcp.find(({ url }) => url === operatorOrigin + '/api/projects/example/mcp');
   assert.notEqual(replacement.id, operator.id);
   assert.equal(current.watch.list().some(({ identity }) => identity.connection === replacement.id), false);
 });

@@ -3,9 +3,12 @@ import { isRecord } from '../../codex/src/protocol.js';
 import type { TimelinePoint } from './contracts.js';
 import { authorization, exactId, readSignal, type Credential } from './remote-http.js';
 
+export type FeedHttp = (url: URL, init: RequestInit & { signal: AbortSignal }) => Promise<Response>;
+
 export class ArcNexusFeed {
   constructor(private readonly base: URL, private readonly scope: string,
-              private readonly credential: Credential, private readonly http: typeof fetch) {}
+              private readonly credential: Credential | undefined, private readonly http: FeedHttp,
+              private readonly prefix = '') {}
 
   async follow(id: string, hint: () => void, signal: AbortSignal): Promise<void> {
     await this.#open('/commands/' + exactId(id), (event) => {
@@ -28,15 +31,17 @@ export class ArcNexusFeed {
   }
 
   async #open(path: string, event: (frame: EventSourceMessage) => void, signal: AbortSignal, cursor?: string): Promise<void> {
-    const url = new URL('/projects/' + encodeURIComponent(this.scope) + path, this.base);
-    const bearer = await authorization(this.credential, readSignal(signal));
+    const url = new URL(this.prefix + '/projects/' + encodeURIComponent(this.scope) + path, this.base);
     const headers = new AbortController();
+    const active = AbortSignal.any([signal, headers.signal]);
     const deadline = setTimeout(() => headers.abort(), 8000);
     let response: Response;
     try {
+      const bearer = this.credential ? await authorization(this.credential, readSignal(active)) : undefined;
       response = await this.http(url, {
-        signal: AbortSignal.any([signal, headers.signal]), redirect: 'error',
-        headers: { authorization: bearer, accept: 'text/event-stream', ...(cursor ? { 'last-event-id': cursor } : {}) },
+        signal: active, redirect: 'error',
+        headers: { ...(bearer ? { authorization: bearer } : {}), accept: 'text/event-stream',
+          ...(cursor ? { 'last-event-id': cursor } : {}) },
       });
     } finally {
       clearTimeout(deadline);
