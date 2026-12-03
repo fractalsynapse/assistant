@@ -7,7 +7,9 @@ const frameSize = samples * sampleSize;
 const sampleRate = 48_000;
 const outputChannels = 2;
 const playbackDelayMs = 100;
-const leadInBytes = sampleRate * outputChannels * sampleSize * playbackDelayMs / 1000;
+const outputBytesPerMs = sampleRate * outputChannels * sampleSize / 1000;
+const leadInBytes = outputBytesPerMs * playbackDelayMs;
+const pendingLimit = outputBytesPerMs * 500;
 const pcm = ['--raw', '--rate', String(sampleRate), '--format', 's16'];
 const speechHighPass = 1 / (1 + 2 * Math.PI * 300 / sampleRate);
 
@@ -34,10 +36,13 @@ export class SpeechActivity {
   }
 }
 
+type PlaybackProcess = ChildProcessByStdio<Writable, null, null>;
+
 export class PipeWireAudio implements AudioDevice {
-  #playback: ChildProcessByStdio<Writable, null, null> | undefined;
+  #playback: PlaybackProcess | undefined;
+  readonly #pending: Buffer[] = [];
+  #pendingBytes = 0;
   #leadIn = Buffer.alloc(0);
-  #blocked = false;
   #playbackUnavailable = false;
 
   constructor(
@@ -76,7 +81,11 @@ export class PipeWireAudio implements AudioDevice {
   }
 
   play(frame: Buffer): void {
-    if (this.#playbackUnavailable || this.#blocked) return;
+    if (this.#playbackUnavailable || !frame.length) return;
+    if (this.#playback?.stdin.writableNeedDrain) {
+      this.#enqueue(frame);
+      return;
+    }
     if (!this.#playback) {
       // Start with enough audible PCM to absorb short gaps between network packets.
       if (!this.#leadIn.length && !audible(frame, 40)) return;
@@ -86,21 +95,40 @@ export class PipeWireAudio implements AudioDevice {
       this.#leadIn = Buffer.alloc(0);
     }
     const playback = this.#playback ??= this.#openPlayback();
-    if (!playback.stdin.write(frame)) {
-      this.#blocked = true;
-      playback.stdin.once('drain', () => { if (this.#playback === playback) this.#blocked = false; });
-    }
+    this.#write(playback, frame);
   }
 
   interrupt(): void {
     const playback = this.#playback;
     this.#playback = undefined;
     this.#leadIn = Buffer.alloc(0);
-    this.#blocked = false;
+    this.#pending.length = 0;
+    this.#pendingBytes = 0;
     this.#playbackUnavailable = false;
     if (playback) this.playbackState(false);
     playback?.stdin.destroy();
     playback?.kill();
+  }
+
+  #enqueue(frame: Buffer): void {
+    this.#pending.push(frame);
+    this.#pendingBytes += frame.length;
+    while (this.#pendingBytes > pendingLimit) {
+      this.#pendingBytes -= this.#pending.shift()!.length;
+    }
+  }
+
+  #write(playback: PlaybackProcess, frame: Buffer): void {
+    if (!playback.stdin.write(frame)) playback.stdin.once('drain', () => this.#drain(playback));
+  }
+
+  #drain(playback: PlaybackProcess): void {
+    while (this.#playback === playback && !playback.stdin.writableNeedDrain) {
+      const frame = this.#pending.shift();
+      if (!frame) return;
+      this.#pendingBytes -= frame.length;
+      this.#write(playback, frame);
+    }
   }
 
   #openPlayback() {

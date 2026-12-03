@@ -89,6 +89,13 @@ same speaker stream while playback remains allowed. In the playback diagnostic,
 the live packet stream had gaps up to 66 ms and the operator heard garbling.
 A fully buffered sample from the same voice sounded clear.
 
+When the PipeWire input pipe is temporarily busy, retain up to 500 ms of
+decoded PCM in arrival order and drain it as the pipe becomes writable.
+Under sustained backpressure, discard the oldest queued audio to keep
+playback current. Interruption clears the application queue and closes the
+PipeWire stream. Test a stalled output pipe, ordered recovery, the queue
+limit, and a new announcement after interruption.
+
 ## Remote watch acceptance design
 
 The monitor stores connection, scope, and task identities independently of
@@ -556,6 +563,24 @@ completed. The exact answer resumed the waiting task, and both completed
 task records survived a restart.
 The candidate reused an earlier sign-in. Final distribution and live
 platform acceptance remain pending.
+
+### Playback and interruption acceptance
+
+With an output pipe that did not start reading for 250 ms, the previous
+desktop adapter delivered 46 of 68 submitted 20 ms PCM frames. The updated
+adapter delivered all 68 in order. The regression test covers brief pressure,
+the queue limit, and clearing queued frames on interruption.
+
+Candidate SHA-256
+`e4ad0be8986e4efe49c6e8baf045021373f368e83fd409008bf7be0dbbb6dbc7`
+passed the offline Linux verifier. With an isolated managed account and the
+browser closed, it played a task outcome into a simulated speaker. The
+speaker stream continued through fan-like noise during the next F12 hold.
+Generated speech stopped that stream 181 ms after the speech samples
+began. Capture stayed open, the second task returned ready, and release
+left the mic off. The keyboard and audio devices in this run were simulated.
+This verifies interruption through the managed voice path. A physical
+listening check is still required to judge clarity on the operator's devices.
 
 ### Sign-out acceptance
 
