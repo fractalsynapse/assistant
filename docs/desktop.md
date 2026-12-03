@@ -838,16 +838,41 @@ The automated check covers a digest mismatch before launch, cleanup after
 a failed launch, and preservation of an existing bundle. The staged assets
 remain local while live acceptance is open.
 
-After publication, download both assets to the same directory as a regular
-user. Compare their digest with the reviewed candidate and verify the
-checksum before setting executable permission and running the diagnostic.
+After publication, download both assets into a new directory as a regular
+user. Set `accepted_sha256` from the reviewed candidate record. The release
+verifier requires the published checksum to list exactly that digest and
+`assistant-linux-x64`. It verifies the executable separately before running
+a private copy in offline Debian 13. The downloaded files keep their
+original permissions and contents.
 
 ```sh
-sha256sum -c SHA256SUMS
-chmod u+x assistant-linux-x64
-./assistant-linux-x64 --doctor
-./assistant-linux-x64
+npm run verify:desktop -- --downloaded --sha256 "$accepted_sha256" /path/to/download
 ```
+
+From the download directory, you can also verify the files and start the
+assistant with standard Linux commands.
+
+```sh
+printf '%s  assistant-linux-x64\n' "$accepted_sha256" | cmp - SHA256SUMS &&
+  sha256sum --check --strict SHA256SUMS &&
+  chmod u+x assistant-linux-x64 &&
+  ./assistant-linux-x64 --doctor &&
+  ./assistant-linux-x64
+```
+
+For release acceptance, exercise the downloaded verifier with a correct
+pair, a replaced executable, and a checksum that names another file.
+The verifier must reject either replacement before launch.
+
+A local copy of the staged candidate
+`5b35c720a75e24ee50397acea1c7bb8f8b4cf19bab73134561e0137d50b8c622`
+passed the downloaded-bundle check on December 3, 2026. The verifier
+launched a private copy as an unprivileged user with networking disabled
+in Debian 13 and preserved the downloaded executable's mode and hash.
+The regression also rejected a replaced executable and a manifest that
+named a different or additional file before launch. CI exercises the same
+path on copies of its staged assets. The GitHub download check remains
+open until publication.
 
 Stop the current process before replacing the executable. Keep a copy of the
 prior checksummed executable and a private backup of the state directory
