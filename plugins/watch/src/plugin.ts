@@ -37,6 +37,7 @@ export class InvalidWatchSettings extends Error {}
 
 export class WatchService {
   readonly #adapters = new Map<string, WatchAdapter>();
+  readonly #pending = new Set<string>();
   readonly #monitor: WatchMonitor;
   readonly #listeners = new Set<() => void>();
 
@@ -48,7 +49,9 @@ export class WatchService {
     this.#monitor = new WatchMonitor(store, this.#adapters, {
       ...options, changed: () => this.#listeners.forEach((listener) => listener()),
     });
-    for (const connection of store.connections()) this.#adapters.set(connection.id, this.#makeAdapter(connection));
+    for (const connection of store.connections()) {
+      if (!connection.unavailable) this.#adapters.set(connection.id, this.#makeAdapter(connection));
+    }
   }
 
   status() { return { connections: this.store.connections(), watches: this.list() }; }
@@ -86,27 +89,42 @@ export class WatchService {
     } catch {
       throw new InvalidWatchSettings('Enter an HTTPS origin and a valid service scope');
     }
-    await this.vault.set(connection.id, input.credential);
+    const { id } = connection;
+    this.store.connect({ ...connection, scope: adapter.scope });
+    this.#pending.add(id);
     try {
-      this.store.connect({ ...connection, scope: adapter.scope });
-      this.#adapters.set(connection.id, adapter);
+      await this.vault.set(id, input.credential);
+      this.store.activate(id);
+      this.#adapters.set(id, adapter);
     } catch (error) {
-      await this.vault.clear(connection.id);
+      await this.vault.clear(id);
+      this.store.disconnect(id);
       throw error;
+    } finally {
+      this.#pending.delete(id);
     }
   }
 
   async disconnect(input: unknown): Promise<void> {
     const connection = this.#identity(input);
-    this.#adapters.delete(connection);
-    this.#monitor.disconnect(connection);
-    this.store.disconnect(connection);
-    await this.vault.clear(connection);
+    if (this.#pending.has(connection) || !this.store.deactivate(connection)) {
+      throw new InvalidWatchSettings('Choose an existing service connection');
+    }
+    this.#pending.add(connection);
+    try {
+      this.#adapters.delete(connection);
+      this.#monitor.disconnect(connection);
+      await this.vault.clear(connection);
+      this.store.disconnect(connection);
+    } finally {
+      this.#pending.delete(connection);
+    }
   }
 
   async watch(input: unknown): Promise<void> {
     const connection = this.#identity(input);
-    const adapter = this.#adapters.get(connection)!;
+    const adapter = this.#adapters.get(connection);
+    if (!adapter) throw new InvalidWatchSettings('Choose an active service connection');
     let id: string;
     try {
       id = exactId(isRecord(input) && typeof input.task === 'string' ? input.task : '');
@@ -118,7 +136,7 @@ export class WatchService {
   }
 
   #identity(input: unknown): string {
-    if (!isRecord(input) || typeof input.connection !== 'string' || !this.#adapters.has(input.connection)) {
+    if (!isRecord(input) || typeof input.connection !== 'string') {
       throw new InvalidWatchSettings('Choose an existing service connection');
     }
     return input.connection;

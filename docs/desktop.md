@@ -116,6 +116,20 @@ reconcile on resume, and stop scheduling terminal tasks.
 | **Settings and credentials** | Register a service origin and scope through the authorized local settings API. Store its bearer credential in the user session's Secret Service. Read back only connection metadata and watch status. Reject foreign origins, unknown connections, and invalid task IDs. Persist the watch with an exact receipt or report ID and give a replacement credential a separate connection identity. |
 | **Voice** | Announce an actionable watch event with the microphone closed. Include its source and task. Allow routine progress through the existing spoken status request. Record acknowledgment when the speech transport accepts the alert. |
 
+Disconnecting a watch connection disables that connection before clearing
+its token. Pending credential reads and network requests for that connection
+are canceled, and the other connections remain active. If the keyring
+cannot clear the token, settings keeps the connection available for a
+disconnect retry after restart. It cannot add watches or send new requests
+while cleanup is pending. A request already delivered to the remote service
+may still need receipt reconciliation.
+
+In gateway acceptance, pause a guarded reply during credential lookup,
+disconnect its connection, then complete the old lookup. Verify the reply
+never reaches the service and a second connection still reconciles. Force
+a keyring cleanup failure, restart the gateway, and verify the disabled
+connection stays inactive until cleanup can be retried.
+
 ### Ordinary reply design
 
 When the user begins speaking, capture the selected ordinary request's
@@ -581,6 +595,22 @@ began. Capture stayed open, the second task returned ready, and release
 left the mic off. The keyboard and audio devices in this run were simulated.
 This verifies interruption through the managed voice path. A physical
 listening check is still required to judge clarity on the operator's devices.
+
+### Disconnect and credential cleanup acceptance
+
+A guarded reply held during token lookup previously sent a POST to the
+fixture after disconnect. The regression now verifies that disconnect
+cancels the lookup's signal, sends no POST, and leaves the sibling watch
+active. It also migrates an active watch connection from the prior schema
+and checks that failed token deletion stays retryable after restart.
+
+The Linux candidate with SHA-256
+`28ffec930cc1d236396160b870446afbf89642190a7702f14dc5aab019c62446`
+passed the offline verifier. In a separate packaged settings run, two
+loopback report services used an isolated Secret Service session. An
+injected credential cleanup failure left one connection inactive across
+restart. Retrying Disconnect removed its token and kept the other service
+and token available. This check used simulated endpoints.
 
 ### Sign-out acceptance
 
