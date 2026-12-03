@@ -308,8 +308,11 @@ store.
   journal. Resume safely after restart and suppress duplicate announcements
   for the same observed request where delivery is known. After an ambiguous
   write failure, check for a remote receipt or current state before retrying.
-  Startup and resume can check a terminal watch for the exact receipt of an
-  unresolved submission. Routine polling stays stopped for terminal watches.
+  Retain an exact receipt found by concurrent monitoring while its
+  submission is active. Announce the terminal outcome after the submission
+  settles. Startup and resume can check a terminal watch for the exact
+  receipt of an unresolved submission. Routine polling stays stopped for
+  terminal watches.
   Reuse an operation identity only where the platform defines replay behavior.
 - Persist the minimum state needed for recovery. Limit diagnostic records to
   scoped identities, transitions, reasons, and artifact versions. Keep raw

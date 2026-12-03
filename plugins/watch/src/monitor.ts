@@ -20,10 +20,16 @@ interface InputTarget {
   adapter: WatchAdapter;
 }
 
+interface ReplySubmission {
+  watchKey: string;
+  signal: AbortSignal;
+  receiptSeen: boolean;
+}
+
 export class WatchMonitor {
   readonly #current = new Map<string, WatchSnapshot>();
   readonly #pending = new Map<string, Promise<void>>();
-  readonly #submitting = new Map<string, AbortSignal>();
+  readonly #submitting = new Map<string, ReplySubmission>();
   readonly #connectionLifetimes = new Map<string, AbortController>();
   readonly #feeds = new Map<string, WatchSubscription>();
   readonly #timelines = new Map<string, { execution: string; subscription: WatchSubscription }>();
@@ -126,28 +132,32 @@ export class WatchMonitor {
     if (this.reply?.token !== token) return 'stale';
     const operation = this.store.reserveReply(watch.key, request.id);
     if (!operation) return 'stale';
-    this.#submitting.set(operation, signal);
+    const submission = { watchKey: watch.key, signal, receiptSeen: false };
+    this.#submitting.set(operation, submission);
     try {
       const queued = await adapter.answer!(watch.identity.id, request.id, text.trim(), signal, operation);
       if (!signal.aborted && this.#adapter(watch.identity) === adapter) {
         this.store.settleReply(watch.key, request.id, 'queued');
-        this.#observe(watch, queued);
+        if (!submission.receiptSeen) this.#observe(watch, queued);
       }
       return 'queued';
     } catch {
-      return await this.#reconcileReply(target, operation, signal);
+      return await this.#reconcileReply(target, operation, submission);
     } finally {
       this.#submitting.delete(operation);
     }
   }
 
-  async #reconcileReply(target: InputTarget, operation: string, signal: AbortSignal): Promise<WatchReplyResult> {
+  async #reconcileReply(target: InputTarget, operation: string, submission: ReplySubmission): Promise<WatchReplyResult> {
     const { watch, request, adapter } = target;
+    const { signal } = submission;
     if (signal.aborted || this.#adapter(watch.identity) !== adapter) return 'uncertain';
-    const observed = await this.#readReply(target, signal);
+    const observed = submission.receiptSeen ? undefined : await this.#readReply(target, signal);
     if (signal.aborted || this.#adapter(watch.identity) !== adapter) return 'uncertain';
-    const verified = observed && hasReplyReceipt(observed, request.id, operation);
+    const verified = submission.receiptSeen || (observed && hasReplyReceipt(observed, request.id, operation));
     this.store.settleReply(watch.key, request.id, verified ? 'queued' : 'uncertain');
+    // The background refresh already applied the snapshot that verified this reply.
+    if (submission.receiptSeen) return 'queued';
     if (!observed) return 'uncertain';
     // Persist the reply result before a terminal snapshot stops further reads.
     this.#observe(watch, observed);
@@ -280,7 +290,13 @@ export class WatchMonitor {
         return { key: noticeKey, source: adapter.source, label: this.#current.get(key)?.label ?? label, kind: `reply-${recovery}` };
       }
     }
-    if (terminal) return { key: JSON.stringify([key, terminal]), source: adapter.source, label, kind: terminal };
+    if (terminal) {
+      const submitting = [...this.#submitting.values()].some(
+        (reply) => reply.watchKey === key && !reply.signal.aborted,
+      );
+      if (!submitting) return { key: JSON.stringify([key, terminal]), source: adapter.source, label, kind: terminal };
+      return;
+    }
     const snapshot = this.#current.get(key);
     if (!snapshot?.request) return;
     const { id, kind, text } = snapshot.request;
@@ -373,8 +389,12 @@ export class WatchMonitor {
   #recoverReplies(key: string, state: WatchSnapshot): void {
     for (const { gate, operation, interrupted } of this.store.unconfirmedReplies(key)) {
       const submitting = operation && this.#submitting.get(operation);
-      if (submitting && !submitting.aborted) continue;
-      if (operation && hasReplyReceipt(state, gate, operation)) {
+      const verified = !!operation && hasReplyReceipt(state, gate, operation);
+      if (submitting && !submitting.signal.aborted) {
+        submitting.receiptSeen ||= verified;
+        continue;
+      }
+      if (operation && verified) {
         this.store.recoverReply(key, gate, operation, 'queued');
       } else if (interrupted) {
         const open = state.request?.kind === 'question' && state.request.id === gate;
