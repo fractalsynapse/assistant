@@ -10,17 +10,26 @@ export async function useMcpClient<T>(endpoint: URL, authorization: string, sign
     fetch: async (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
       if (url !== endpoint.href) throw new Error('MCP endpoint changed');
-      const active = init?.signal ? AbortSignal.any([signal, init.signal]) : signal;
+      const signals = [signal];
+      if (init?.signal) signals.push(init.signal);
+      if (init?.method === 'DELETE') signals.push(AbortSignal.timeout(1000));
+      const active = AbortSignal.any(signals);
+      active.throwIfAborted();
       return requireServiceAccess(await http(input, { ...init, signal: active, redirect: 'error' }));
     },
   });
   const client = new Client({ name: 'assistant-desktop', version: '0.1.0' });
+  let result: T;
   try {
     await client.connect(transport, { signal });
-    return await action(client);
+    result = await action(client);
   } finally {
+    // Stateful servers can release their session while this operation still has access.
+    if (!signal.aborted) await transport.terminateSession().catch(() => undefined);
     await client.close();
   }
+  signal.throwIfAborted();
+  return result;
 }
 
 export function mcpUrl(value: string): URL {

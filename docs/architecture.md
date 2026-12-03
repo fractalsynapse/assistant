@@ -264,10 +264,13 @@ any service without a platform selector. The desktop keeps the token in
 Secret Service. MCP requests send it only to the configured endpoint. Codex
 receives the service instructions and requests the token-scoped catalog
 when a task needs it. A structured Codex decision requests each call and the
-desktop returns its result to the same task. The first generic execution path admits tools marked
-read-only, validates their arguments, and delegates authorization to the
-server. Guarded replies and structured reviews use their specific platform
-adapters. A generic connection supplies tools for tasks. When its URL
+desktop returns its result to the same task. The first generic execution
+path admits tools marked read-only, validates their arguments, and delegates
+authorization to the server. Release any server-issued MCP session after
+the scoped operation, using the same endpoint and bearer token. Bound
+cleanup and honor the connection's cancellation before returning a result.
+Guarded replies and structured reviews use their specific platform adapters.
+A generic connection supplies tools for tasks. When its URL
 matches the ArcNexus operator route, the watch adapter can derive the project
 from that URL. Before monitoring a receipt, verify the operator server
 identity and read the exact receipt with the registered service token.
