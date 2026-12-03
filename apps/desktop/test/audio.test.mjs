@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
+import { VoicePeer } from '../dist/plugins/desktop/src/webrtc.js';
 
 test('speaker playback prebuffers and interruption discards its queued frames', async (context) => {
   const folder = await mkdtemp(join(tmpdir(), 'assistant-speaker-'));
@@ -33,4 +34,18 @@ test('speaker playback prebuffers and interruption discards its queued frames', 
     }
   `], { env: { ...process.env, PATH: folder }, timeout: 3000 });
   assert.equal(stdout, '0\n0\n1\n');
+});
+
+test('a second announcement preserves playback until speech interrupts it', async () => {
+  let stops = 0;
+  const peer = new VoicePeer({ interrupt() { stops++; } }, (error) => { throw error; });
+  try {
+    peer.allowPlayback();
+    peer.allowPlayback();
+    assert.equal(stops, 0);
+    peer.interrupt();
+    assert.equal(stops, 1);
+  } finally {
+    await peer.close();
+  }
 });

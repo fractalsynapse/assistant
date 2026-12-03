@@ -104,32 +104,36 @@ test('speech interrupts playback and a reply binds to the question heard at pres
 
 test('steady fan noise permits a greeting and speech still interrupts it', async () => {
   let capture;
-  let lastFrame;
   let interruptions = 0;
   const spoken = [];
+  const quiet = [];
+  const sent = [];
   const controller = new VoiceController({ list: () => [] }, {
-    prepare: async () => {}, hold() {}, feed(frame) { lastFrame = frame; },
+    prepare: async () => {}, hold() {}, feed(frame) { sent.push(frame); },
     speak: async (text, current) => { if (current()) spoken.push(text); },
     interrupt() { interruptions++; }, close: async () => {},
   }, { capture(receive) { capture = receive; return () => {}; } }, {
     enabled: () => true, greeting: () => true, microphone() {}, failure: (error) => { throw error; },
   });
   controller.press();
+  assert.deepEqual(spoken, ['How can I help?']);
   for (let frameNumber = 0; frameNumber < 18; frameNumber++) {
     const frame = pcmFrame((index) => {
       const time = (frameNumber * 960 + index) / 48000;
       return 1350 * Math.sin(2 * Math.PI * 77 * time) + 600 * Math.sin(2 * Math.PI * 154 * time);
     });
+    quiet.push(frame);
     capture(frame);
-    assert.equal(lastFrame, frame);
   }
-  await delay(400);
-  assert.deepEqual(spoken, ['How can I help?']);
   assert.equal(interruptions, 0);
+  assert.deepEqual(sent, []);
   const speech = speechFrame();
   capture(speech);
-  assert.equal(lastFrame, speech);
+  assert.deepEqual(sent, [...quiet.slice(-12), speech]);
   assert.equal(interruptions, 1);
+  const pause = Buffer.alloc(1920);
+  capture(pause);
+  assert.equal(sent.at(-1), pause);
   await controller.pause();
 });
 

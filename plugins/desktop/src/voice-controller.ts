@@ -4,6 +4,8 @@ import type { LocalQuestion } from './input-request.js';
 import type { VoiceLink, VoiceTranscriptKind } from './realtime-voice.js';
 import type { LocalTask } from './task-store.js';
 
+const speechLeadFrames = 12; // 240 ms of 20 ms microphone frames.
+
 interface VoiceTasks {
   readonly question: LocalQuestion | undefined;
   start(text: string): string;
@@ -37,10 +39,10 @@ interface Utterance {
   handoff: string | undefined;
   spoken: boolean;
   activity: SpeechActivity;
+  leadIn: Buffer[];
   released: boolean;
   ready: boolean;
   stopCapture?: () => void;
-  greeting?: ReturnType<typeof setTimeout>;
   finish?: ReturnType<typeof setTimeout>;
 }
 
@@ -68,13 +70,13 @@ export class VoiceController {
     const input: Utterance = {
       token: this.#questionToken(), reviewToken: this.watches?.review?.token,
       parts: [], partial: '', handoff: undefined,
-      spoken: false, activity: new SpeechActivity(), released: false, ready: false,
+      spoken: false, activity: new SpeechActivity(), leadIn: [], released: false, ready: false,
     };
     this.#input = input;
     this.voice.hold(true);
     this.state.microphone('Connecting');
-    const connecting = this.voice.prepare();
     input.stopCapture = this.audio.capture((frame) => this.#capture(input, frame), (error) => this.#failed(input, error));
+    const connecting = this.voice.prepare();
     void connecting.then(() => {
       if (this.#input !== input) return;
       input.ready = true;
@@ -82,11 +84,7 @@ export class VoiceController {
       else this.state.microphone('Listening');
     }, (error: unknown) => this.#failed(input, error));
     if (this.state.greeting() && !input.token) {
-      input.greeting = setTimeout(() => {
-        if (this.#canGreet(input)) {
-          void this.voice.speak('How can I help?', () => this.#canGreet(input)).catch((error) => this.#error(error));
-        }
-      }, 350);
+      void this.voice.speak('How can I help?', () => this.#canGreet(input)).catch((error) => this.#error(error));
     }
   }
 
@@ -94,7 +92,6 @@ export class VoiceController {
     const input = this.#input;
     if (!input || input.released) return;
     input.released = true;
-    clearTimeout(input.greeting);
     input.stopCapture?.();
     this.state.microphone('Off');
     this.voice.hold(false);
@@ -145,9 +142,16 @@ export class VoiceController {
 
   #capture(input: Utterance, frame: Buffer): void {
     if (this.#input !== input || input.released || !this.state.enabled()) return;
-    if (!input.spoken && input.activity.detect(frame)) {
+    if (!input.spoken) {
+      if (!input.activity.detect(frame)) {
+        input.leadIn.push(frame);
+        if (input.leadIn.length > speechLeadFrames) input.leadIn.shift();
+        return;
+      }
       input.spoken = true;
       this.voice.interrupt();
+      for (const buffered of input.leadIn) this.voice.feed(buffered);
+      input.leadIn.length = 0;
     }
     this.voice.feed(frame);
   }
@@ -164,7 +168,6 @@ export class VoiceController {
 
   #clear(input: Utterance): void {
     this.#input = undefined;
-    clearTimeout(input.greeting);
     clearTimeout(input.finish);
     if (!input.released) {
       input.stopCapture?.();

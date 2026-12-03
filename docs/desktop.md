@@ -69,9 +69,13 @@ the former binding has stopped activating the assistant. Confirm the separate
 speaker path with the microphone closed. [XDG Global Shortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html)
 
 Use a short sample of steady fan-like noise before a spoken phrase in the
-greeting test. The greeting can start during the quiet part and must stop
-when the operator speaks over it. Filter low frequencies only for the local
-playback interruption check. Keep the captured PCM intact for transcription.
+greeting test. Request the configured voice on keydown. A cold connection
+takes time to open. The greeting can start during the quiet part and must stop
+when the operator speaks over it. Use a low-frequency filter for the local
+speech onset check. While waiting for speech, keep a rolling 240 ms of input
+locally and let the peer send silence. When speech starts, transmit the
+unfiltered lead-in and continue streaming unfiltered audio through pauses
+until release.
 
 Some App Server v3 turns emit user transcript fragments and a client
 handoff without a final transcript. Accept the handoff only when its text
@@ -82,7 +86,8 @@ must not start a task or reply to a request.
 
 Buffer the first 100 ms of audible output before starting PipeWire playback.
 Capture keeps its low latency. An interruption discards queued output and
-stops the speaker stream immediately. In the recorded playback diagnostic,
+stops the speaker stream immediately. Consecutive announcements share the
+same speaker stream while playback remains allowed. In the recorded playback diagnostic,
 the live packet stream had gaps up to 66 ms and the operator heard garbling.
 A fully buffered sample from the same voice sounded clear.
 
@@ -370,3 +375,17 @@ devices stayed closed. A separate local input meter received the operator's
 speech from the PD200X and then closed on F12 release. With fans running,
 the quiet interval measured 1,015 RMS and speech raised the peak above
 9,000 on the signed 16-bit scale. The meter retained only sample statistics.
+
+The buffered playback and transcript handoff candidate has SHA-256
+`19847f4b5ffc01ad76c74a724848fb37683a963d99c538e3b6d1e3489bb42111`.
+All 49 tests passed. The executable started offline as an unprivileged user
+in Debian 13 with its embedded Codex server. With fans running, the operator
+held F12 once, asked for a task to say ready, and released the key. The task
+completed with `ready`. The microphone status reported Off before playback,
+and the operator heard the completion.
+
+The browser remained closed while a second task asked the operator to choose
+green or blue. The operator heard the question with capture closed, replied
+on a new F12 hold, and the task completed with `You chose green.` The voice
+session returned to Idle after the exchange and the desktop stayed available.
+The operator reported intermittent garbling during the exchange.
