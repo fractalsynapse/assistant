@@ -137,17 +137,17 @@ unfinished fragments. A timely final replaces the fallback. If only the
 corroborated handoff is available at the deadline, retire the voice session
 before routing it so its late final cannot enter another hold. A conflicting
 handoff or an unfinished fragment alone must not start a task or reply to
-a request. If the capture ends with
-an unfinished fragment, allow up to 5.5 seconds for completion after
-the last fragment. This also applies when an earlier segment was
-finalized. On timeout, stop the voice session to retire its pending
-transcript and ask the user to repeat the full request with the
-microphone off. A quiet hold needs no reply.
+a request. Allow up to 5.5 seconds for an unfinished fragment, including
+after an earlier finalized segment. Use the same wait when the microphone
+detects speech but the service returns no words. On timeout, retire the
+voice session and ask the user to repeat the request with the microphone
+off. A quiet hold needs no reply.
 
 The controller acceptance check supplies a confirmed segment followed
 by a partial reply and a late final from the old session. Require the
 repeat prompt, no dispatch, and acceptance of a fully transcribed reply
-on the next hold. Check that a corroborated handoff waits for a delayed final
+on the next hold. Repeat the check with captured speech and no transcript.
+Check that a corroborated handoff waits for a delayed final
 and routes once. Check that a fallback retires its session before routing.
 For packaged acceptance, start a task that asks a question, complete an
 independent task, and answer the first question in the next hold. Require
@@ -1175,6 +1175,24 @@ A separate run gave `pw-cat` an isolated PipeWire socket name with no server.
 The executable reported the microphone failure, closed capture, and started
 no task. Both runs reused an isolated managed profile. Physical F12 and
 microphone checks remain open.
+
+#### Physical interruption with a missing command
+
+On December 3, 2026, the operator used physical F12 with the staged
+[transcript boundary candidate](#late-final-between-holds). The operator
+confirmed the spoken report stopped mid-sentence. Status polling showed
+playback stop while capture remained active, then capture turn off on key
+release. The follow-up command produced no task or repeat prompt. Two replays
+using managed Codex, generated speech, and private PipeWire completed the
+follow-up command. One of those replays used a speech clip without added
+silence at the end.
+
+A development run with the same pinned App Server then withheld all user
+transcripts and handoffs on the first realtime session. The desktop retired
+that session and played a request to repeat with capture off. The next hold
+transcribed normally and completed one task. The matching Linux executable
+`c3fd180a880c6e5f9e100890bfe1e2155148cee30d5e18f936f361cd2fa280db`
+passed the offline launch and checksum check.
 
 ### Concurrent announcement acceptance
 

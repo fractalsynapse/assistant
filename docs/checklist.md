@@ -54,6 +54,8 @@ applicable acceptance cases before implementing the behavior.
 | P2.3, P3.4 | Packaged speech transport passed | Linux candidate `sha256:45708bb060e053178dc59384ae6fbce2f00cb7a017459f6b78894fa5ca9c0db6` | Managed Codex, loopback watches, and simulated audio, December 3, 2026 | Two terminal notices submitted in order after the same reconciliation, with no intervening press or poll. The controller kept a local completion available after failed speech submission. | [Concurrent announcement acceptance](desktop.md#concurrent-announcement-acceptance) |
 | P2.2 | Partial | Transcript recovery controller increment | Managed pinned App Server with a transport fixture and generated audio, December 3, 2026 | Withheld the final user transcript after delivering real fragments. Retired the old session, sent a repeat prompt with capture closed, and completed exactly one task after the next hold. | [Incomplete transcript recovery](desktop.md#incomplete-transcript-recovery) |
 | P2.2, P2.4 | Packaged simulation | Staged Linux candidate `sha256:cc0d12083b5648f2478db5709f0cf0c3671125e14feecca2de2f47eb0c0e53a8` | Managed Codex, private PipeWire, generated speech, and simulated F12, December 3, 2026 | The question played with capture closed. The independent task completed while the first waited, and the next reply answered the original request. Only the two intended tasks ran. | [Late final between holds](desktop.md#late-final-between-holds) |
+| P0.4, P2.2 | Physical interruption verified, follow-up command open | Staged Linux candidate `sha256:cc0d12083b5648f2478db5709f0cf0c3671125e14feecca2de2f47eb0c0e53a8` | Managed App Server v3 and physical F12, December 3, 2026 | The operator heard the report stop mid-sentence. Capture remained active through the interruption and closed on release. The next spoken command produced no task or recovery prompt. Generated speech passed a replay of the same scenario. | [Physical interruption](desktop.md#physical-interruption-with-a-missing-command) |
+| P2.2 | Transcript recovery verified with a transport fixture | Development gateway and pinned App Server, matching staged Linux candidate `sha256:c3fd180a880c6e5f9e100890bfe1e2155148cee30d5e18f936f361cd2fa280db` | Managed Codex, private PipeWire, generated speech, and simulated F12, December 3, 2026 | Withheld all user transcript notifications from one voice session. The controller retired the session, spoke a repeat prompt with capture off, and completed one task on the retry. | [Physical interruption and transcript recovery](desktop.md#physical-interruption-with-a-missing-command) |
 | P2.2 | Partial | Linux candidate `sha256:a203a5809139f85901be3ed734076b9c21ff068f318ea46400d4460e65f12bd8` and matching development gateway | Loopback WebRTC and managed Codex with simulated audio, December 3, 2026 | Received all 90 audio frames queued before WebRTC connected. With a four-second injected signaling delay, capture closed before connection and the generated command completed one task. | [Capture during connection startup](desktop.md#capture-during-connection-startup) |
 | P2.4 | Passed | Linux F12 candidate `sha256:ea0c7dfd0f0174431edbb9dcb00f297e47f94fea89181821247775c68e23bcb2` | Generated PCM and simulated shortcut; real managed Codex and desktop gateway, December 3, 2026 | The independent task completed while the first awaited input. A spoken status check left both tasks intact. A reply resumed the waiting task and both exact outcomes survived restart. | [Parallel voice acceptance](desktop.md#parallel-voice-acceptance) |
 | P2.5, P5.4 | Partial | Linux MCP candidate `sha256:5f46b3d5330a1910102de7864f6547234460e68a6000a02747c540ef06864ad4` | Managed Codex, actual isolated Secret Service, generated speech, and loopback MCP, December 3, 2026 | Two entries survived restart. Pause closed capture, an authorized lookup returned a spoken result with capture off, removal cleared both tokens, and the saved shortcut recovered. | [Generic MCP acceptance](desktop.md#generic-mcp-acceptance) |
@@ -103,11 +105,14 @@ applicable acceptance cases before implementing the behavior.
   prerequisites and required or unavailable upstream capabilities. The
   offline launch and physical qualification used the same staged file.
   [Fresh sign-in and physical F12](desktop.md#fresh-sign-in-and-physical-f12-on-the-staged-executable)
-- [ ] **P0.4. Browser-free audio qualified.** With the OS browser closed
+- [x] **P0.4. Browser-free audio qualified.** With the OS browser closed
   after sign-in, capture and play audio through the proposed adapter. Record
   a signed-in spoken response with the mic closed, then verify user speech
   can cut output while capture continues. Record voice transport version,
   available usage evidence, and remaining limits.
+  [Physical interruption](desktop.md#physical-interruption-with-a-missing-command)
+  confirmed playback cutoff and capture release. Dispatch after interruption
+  remains part of P2.2. These checks did not measure metered usage.
 - [ ] **P0.5. Platform access qualified.** Using authorized scoped identities,
   discover the relevant ArcNexus MCP tools and exact-receipt feed, and read
   a Platfolio test report with the intended role. Identify the real reporter
@@ -159,8 +164,9 @@ applicable acceptance cases before implementing the behavior.
   Verify that a delayed final replaces a corroborated handoff, a fallback
   retires its voice session before dispatch, and a conflicting handoff
   cannot dispatch a command.
-  Verify that an unfinished transcript prompts for a repeat with capture
-  closed, and that a complete reply on the next hold can reach its request.
+  Verify that detected speech with an unfinished or missing transcript
+  prompts for a repeat with capture closed, and that a complete reply on
+  the next hold can reach its request.
   Hold the shortcut during voice connection startup, then release it before
   connection completes. Verify that capture closes immediately and the voice
   session receives the whole buffered utterance before command dispatch.

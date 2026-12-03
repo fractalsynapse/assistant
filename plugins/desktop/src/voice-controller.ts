@@ -197,7 +197,8 @@ export class VoiceController {
 
   async #finish(input: Utterance): Promise<void> {
     this.#clear(input);
-    if (input.partial.trim()) {
+    const noTranscript = input.spoken && !input.parts.length && !input.handoff;
+    if (input.partial.trim() || noTranscript) {
       // Retire the old thread so a late final cannot become part of the next hold.
       await this.voice.close();
       if (this.#canAnnounce()) {
