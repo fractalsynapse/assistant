@@ -420,6 +420,24 @@ with the microphone gate closed. The test left the physical audio devices
 closed and used simulated partner endpoints. Live identities and protocols
 remain unqualified.
 
+### Packaged polling and terminal watches
+
+The same reproducible executable reported the five-minute default on
+a fresh profile. For the cadence check, settings shortened the interval
+to one minute and connected loopback ArcNexus and Platfolio fixtures.
+The next scheduled reads occurred after 60.1 seconds. No voice session
+started during routine reads, and the microphone gate stayed closed.
+The ArcNexus fixture used periodic MCP reads without a receipt feed for
+this check.
+
+The test paused monitoring, completed the ArcNexus fixture, and resumed.
+The announcement reached the simulated speaker, and the voice session
+returned to idle. At the next interval, only the outstanding Platfolio
+watch was read. A restart retained the terminal ArcNexus status from
+SQLite without reading its endpoint. Both the five-minute default and
+the persisted one-minute override were observed through the settings
+gateway. Live connector acceptance remains pending.
+
 ## Candidate results
 
 On December 3, 2026, the Linux x86-64 candidate was built with
