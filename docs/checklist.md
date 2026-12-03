@@ -53,6 +53,7 @@ applicable acceptance cases before implementing the behavior.
 | P4.4 | Passed | `@fractalsynapse/agent@0.1.0` candidate, Platfolio `60d4564`, ArcNexus `ca3070f` | Isolated downstream environments with pinned Cordis, December 3, 2026 | Installed with strict peers. Exercised the Platfolio runner/kernel and ArcNexus harness at their actual entry points with scoped fixtures. | [Downstream results](foundation-evidence.md#downstream-results) |
 | P3.1, P5.1, P5.3 | Partial | Linux candidate `sha256:cb8f208ba8b66077565dbd272bba3bb121d78d0e09cfe7775c52e777febb8099` | Protocol fixtures and Debian 13, December 3, 2026 | Exercised exact ArcNexus receipt hints, reconnect reconciliation, scoped ordinary-gate replies, and ambiguous write recovery with replay suppression. Deployed service and hardware acceptance remain open. | [ArcNexus receipt and reply candidate](desktop.md#arcnexus-receipt-and-reply-candidate) |
 | P3.1, P3.4, P5.2–P5.4 | Partial | Linux candidate `sha256:a66cc3f0a2648c092fef3946fee8ce4d5da87fd6671bde827595505a66f11f4d` and Platfolio `codex/support-exact-question` | Protocol fixtures, isolated Platfolio gateway, Debian 13, and Postgres 18.7, December 3, 2026 | Verified timeline cursors and the review URL at the gateway. The Platfolio guard rejected a racing change and replayed the accepted reply in both supported stores. Live combined acceptance remains open. | [Connector completion candidate](desktop.md#connector-completion-candidate) |
+| P6.2 | Passed | Release notes, architecture index and runbooks | Public npm on Node.js 22.13.0 and 24.23.0, published worker on Compose v5.6.0, offline Debian 13 desktop candidate, December 3, 2026 | Verified the linked package and worker identities, sample profile, exact worker backup and restore, offline candidate check, and documentation links. | [Release and candidate notes](releases.md) |
 | P6.3 | Passed | `@fractalsynapse/agent@0.1.0`, source `b43bcb7613b9d1eb2e7652fd4a2cd734a81811e9` | Public npm and clean consumer, December 3, 2026 | Verified the registry integrity against the reviewed tarball and installed without registry credentials. The strict TypeScript consumer processed versioned work. | [npm release](foundation-evidence.md#npm-010-release) |
 | P6.4 | Passed | `worker-v0.1.1`, GHCR digest `sha256:e69207c111be7885ec044c8e9203b92cf3b6f7560be845bfd73f839a84db1d56` | GitHub Actions, GHCR, and local Docker Compose, December 3, 2026 | Verified the trust bundle, embedded App Server, and two fixture profiles on the pulled image. Independently ran a managed Codex task and verified the exact receipt after a local Compose restart. | [Worker release evidence](foundation-evidence.md#worker-011-release) |
 
@@ -228,7 +229,7 @@ applicable acceptance cases before implementing the behavior.
   architecture and code standards, first-party line limit, gateway wiring,
   shared contracts, cross-scope safeguards, and the evidence for Phases
   0–5. Record review disposition and rerun applicable checks after changes.
-- [ ] **P6.2. Complete the knowledge base.** Link the package API and
+- [x] **P6.2. Complete the knowledge base.** Link the package API and
   compatibility reference, profile schema, hosted deployment runbook,
   desktop install and permissions guidance, troubleshooting, rollback or
   recovery instructions, release notes, and evidence from the architecture
