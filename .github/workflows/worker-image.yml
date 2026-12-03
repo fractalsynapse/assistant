@@ -1,0 +1,100 @@
+name: Worker image
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/worker-image.yml"
+      - ".dockerignore"
+      - "compose.yaml"
+      - "apps/worker/**"
+      - "packages/agent/**"
+      - "plugins/**"
+      - "scripts/**"
+      - "package*.json"
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.23.0
+      - name: Verify the workspace
+        run: |
+          npm ci
+          npm run check
+          npm test
+      - name: Build and run the Compose candidate
+        run: |
+          docker build --platform linux/amd64 -f apps/worker/Dockerfile -t assistant-worker:local .
+          npm run verify:compose
+
+  publish:
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'worker-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: worker-release-${{ github.event.release.tag_name }}
+      cancel-in-progress: false
+    outputs:
+      worker_image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.23.0
+      - name: Derive the release image tag
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^worker-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Expected a worker-vMAJOR.MINOR.PATCH release tag" >&2
+            exit 1
+          fi
+          repository="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/assistant-worker"
+          echo "IMAGE_REPOSITORY=$repository" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=${RELEASE_TAG#worker-v}" >> "$GITHUB_ENV"
+      - name: Verify, build, and run the release candidate
+        run: |
+          npm ci
+          npm run check
+          npm test
+          docker build --platform linux/amd64 -f apps/worker/Dockerfile -t assistant-worker:local \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$IMAGE_TAG" .
+          npm run verify:compose
+      - name: Publish and verify by digest through Compose
+        id: publish
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          image="$IMAGE_REPOSITORY:$IMAGE_TAG"
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo "Release image tag already exists: $image" >&2
+            exit 1
+          fi
+          docker tag assistant-worker:local "$image"
+          docker push "$image"
+          digest=$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' |
+            jq -er '.digest | select(test("^sha256:[0-9a-f]{64}$"))')
+          reference="$image@$digest"
+          docker pull "$reference"
+          npm run verify:compose -- "$reference"
+          printf 'image=%s\n' "$reference" >> "$GITHUB_OUTPUT"
+          printf 'Worker Compose service image: `%s`\n' "$reference" >> "$GITHUB_STEP_SUMMARY"

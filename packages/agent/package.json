@@ -1,0 +1,35 @@
+{
+  "name": "@assistant/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/packages/agent/src/index.d.ts",
+      "default": "./dist/packages/agent/src/index.js"
+    },
+    "./codex": {
+      "types": "./dist/plugins/codex/src/index.d.ts",
+      "default": "./dist/plugins/codex/src/index.js"
+    },
+    "./cordis": {
+      "types": "./dist/packages/agent/src/cordis.d.ts",
+      "default": "./dist/packages/agent/src/cordis.js"
+    },
+    "./sqlite": {
+      "types": "./dist/packages/agent/src/sqlite.d.ts",
+      "default": "./dist/packages/agent/src/sqlite.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14"
+  }
+}

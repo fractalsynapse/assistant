@@ -12,3 +12,7 @@ context/
 Thumbs.db
 *.swp
 *.swo
+
+# Runtime dependencies and build output
+node_modules/
+dist/

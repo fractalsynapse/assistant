@@ -1,0 +1,100 @@
+# Hosted worker
+
+The Linux x86-64 worker composes the shared Cordis runner with a versioned
+SQLite inbox, a run journal, and Codex App Server. Run the authored
+`compose.yaml` from the repository root. The OCI candidate and Compose
+acceptance status are tracked in the [checklist](checklist.md#phase-4-worker-and-downstream-adoption).
+
+## Profile
+
+Compose provides a nonsecret profile through
+`ASSISTANT_WORKER_PROFILE_JSON` and mounts a named volume at `/data`. The
+worker runs as the image's `node` user (UID 1000). The same image can also
+read a JSON file when a profile path is passed as its first argument.
+
+```json
+{
+  "version": 1,
+  "scope": "example-team",
+  "stateDir": "/data",
+  "intervalMs": 5000,
+  "agent": {
+    "id": "intake",
+    "revision": "1",
+    "source": "sqlite-inbox",
+    "instructions": "Summarize each intake record for its reviewer.",
+    "capabilities": []
+  },
+  "codex": {
+    "auth": "chatgpt"
+  }
+}
+```
+
+The scope prefixes the journal and inbox identity. Assign each deployment
+its own scope, volume, and managed Codex profile. By default, Codex keeps
+its managed sign-in under `<stateDir>/codex`. A trusted operator can supply
+absolute `codex.home` and `codex.executable` paths or change the child
+arguments with `codex.args`. Use `["app-server"]` with the installed Codex
+CLI. The image's standalone App Server uses empty arguments.
+
+The supported source is `sqlite-inbox`. The optional `lookup` capability
+can read only the exact key and version approved for its current batch.
+The runtime uses ephemeral threads and stages its result through the
+inbox's conditional commit. Bump the agent revision when its instructions
+or capability selection changes. Resolve any in-flight or waiting work
+for the prior revision before replacing the profile.
+
+## Build and operate
+
+Build, sign in to a dedicated managed Codex profile, start the service, and
+enqueue a batch from the project root. The one-time command and the service
+use the same named volume.
+
+```sh
+docker compose build
+docker compose run --rm worker --profile-env login
+docker compose up -d
+docker compose run --rm --no-deps worker --profile-env enqueue example '{"text":"Review the intake queue"}'
+docker compose run --rm --no-deps worker --profile-env status
+```
+
+Run one worker owner per volume. Compose checks `GET /health` without
+publishing a host port. The endpoint returns readiness. Stop the service
+with `docker compose stop` to retain state for the next run.
+
+Use the same image and mounts for the following commands. Pass the profile
+path first, followed by the operation.
+
+| Operation | Result |
+| --- | --- |
+| `login` | Provisions the managed Codex profile. Use a private operator terminal and enter the device code in the displayed HTTPS page. Stop the running worker first so only one process owns the volume. |
+| `enqueue KEY JSON` | Saves a new version for the scoped inbox key. Quote the JSON according to your shell. |
+| `once` | Consumes one pass of pending and new work, then stops. Useful for a deployment smoke test. |
+| `serve` | Restores recoverable work and keeps polling until stopped. |
+| `status` | Prints scoped run records and any waiting request. These records may contain task data. |
+| `answer RUN_ID REQUEST_ID REPLY` | Resumes the exact open request when the reply is valid. |
+
+Use SIGTERM to stop the worker. It interrupts active Codex turns and closes
+the child if it does not respond within the shutdown grace window. The next
+owner recovers queued work. If a commit applied but its acknowledgement was
+lost, recovery reuses the same operation ID and checks the inbox receipt.
+
+## GitHub release and Platfolio handoff
+
+The worker-image workflow builds and verifies the image when a reviewed
+GitHub release with a tag such as `worker-v0.1.0` is published. It pushes
+to `ghcr.io/fractalsynapse/assistant-worker`, pulls the registry digest, and
+verifies that image through Compose. The workflow reports an
+`image:tag@sha256:…` reference. GHCR credentials come from the repository's
+Actions token. The dedicated worker's Codex sign-in stays on its own volume.
+[GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+
+To use a verified released digest locally, set `ASSISTANT_WORKER_IMAGE`
+to that reference and use `docker compose up -d --no-build`. Give Platfolio
+the authored `compose.yaml` and the reported artifact reference for the
+`worker` service when hosting is needed. Platfolio supplies its own
+platform metadata and deployment settings and owns the hosted environment.
+The Compose file declares
+both entrypoint and arguments so Platfolio can map them into the provider's
+single start command.

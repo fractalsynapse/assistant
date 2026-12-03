@@ -1,0 +1,20 @@
+{
+  "name": "assistant-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/agent", "apps/worker"],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "check": "node scripts/check-source.mjs && npm run build --workspace @assistant/agent && npm run check --workspace @assistant/worker",
+    "test": "npm run build && node --test packages/agent/test/*.test.mjs apps/worker/test/*.test.mjs",
+    "verify:consumer": "npm run build --workspace @assistant/agent && node scripts/verify-consumer.mjs",
+    "verify:compose": "node scripts/verify-compose.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
+  }
+}

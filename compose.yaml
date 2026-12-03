@@ -1,0 +1,24 @@
+services:
+  worker:
+    image: ${ASSISTANT_WORKER_IMAGE:-assistant-worker:local}
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    entrypoint: ["node", "/opt/assistant/apps/worker/dist/main.js"]
+    command: ["--profile-env", "serve"]
+    environment:
+      PORT: "8080"
+      ASSISTANT_WORKER_PROFILE_JSON: >-
+        {"version":1,"scope":"local-assistant","stateDir":"/data","agent":{"id":"intake","revision":"1","source":"sqlite-inbox","instructions":"Summarize each intake record for its reviewer.","capabilities":[]},"codex":{"auth":"chatgpt"}}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 2s
+      retries: 6
+    restart: unless-stopped
+    volumes:
+      - worker-data:/data
+volumes:
+  worker-data:
