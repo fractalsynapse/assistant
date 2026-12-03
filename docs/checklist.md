@@ -138,9 +138,10 @@ applicable acceptance cases before implementing the behavior.
   page in the system browser. Verify controls for the shortcut, voice, persona,
   cadence, MCP services, account status, pause, and resume. Add and remove a
   service using its URL, required bearer token, and service instructions. Verify
-  the saved service after restart and exercise one token-scoped tool. Exercise invalid
-  changes, unauthorized access or cross-origin writes, credential
-  protection, and sign-out. Pause during activity and verify capture and
+  the saved service after restart and exercise one token-scoped tool. Verify a
+  missing token, a rejected token, and a server policy denial prevent execution
+  even after tool discovery. Exercise invalid changes, unauthorized access or
+  cross-origin writes, credential protection, and sign-out. Pause during activity and verify capture and
   new dispatch stop. Resume and verify reconciliation.
 
 ## Phase 3. Remote watch and status

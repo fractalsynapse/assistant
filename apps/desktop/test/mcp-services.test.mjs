@@ -16,10 +16,19 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   const dir = await mkdtemp(join(tmpdir(), 'assistant-mcp-'));
   context.after(() => rm(dir, { recursive: true, force: true }));
   const credential = 'fixture-' + randomUUID();
+  const restricted = 'restricted-' + randomUUID();
+  let requests = 0;
+  let unauthorized = 0;
+  let denied = 0;
   let calls = 0;
   const server = createServer(async (req, res) => {
     assert.equal(req.url, '/example/mcp');
-    assert.equal(req.headers.authorization, 'Bearer ' + credential);
+    requests++;
+    const authorization = req.headers.authorization;
+    if (authorization !== 'Bearer ' + credential && authorization !== 'Bearer ' + restricted) {
+      unauthorized++;
+      return res.writeHead(401).end();
+    }
     if (req.method !== 'POST') return res.writeHead(405).end();
     let body = '';
     for await (const chunk of req) body += chunk;
@@ -37,6 +46,10 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
       annotations: { readOnlyHint: true },
     }, { name: 'change_guide', inputSchema: { type: 'object' } }] });
     assert.equal(request.method, 'tools/call');
+    if (authorization === 'Bearer ' + restricted) {
+      denied++;
+      return res.writeHead(403).end();
+    }
     assert.deepEqual(request.params, { name: 'find_guide', arguments: { query: 'release' } });
     calls++;
     return reply({ content: [{ type: 'text', text: 'The guide is verified. ' + credential }] });
@@ -121,6 +134,19 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   } }, { threadId: 'task-thread', model: 'fixture', text: 'Find the release guide.', signal, mcp: task });
   assert.deepEqual(resultFromCodex, { status: 'completed', detail: 'The guide is verified.' });
   assert.equal(calls, 2);
+
+  const priorRequests = requests;
+  secrets.delete(id);
+  await assert.rejects(invoke('find_guide', { query: 'release' }), /credential unavailable/);
+  assert.equal(requests, priorRequests);
+  secrets.set(id, 'unrecognized-token');
+  await assert.rejects(invoke('find_guide', { query: 'release' }));
+  assert.equal(unauthorized, 1);
+  secrets.set(id, restricted);
+  await assert.rejects(invoke('find_guide', { query: 'release' }));
+  assert.equal(denied, 1);
+  assert.equal(calls, 2);
+
   assert.equal((await request('/api/mcp-services/remove', { id })).status, 200);
   assert.equal(secrets.size, 0);
   assert.deepEqual(service.list(), []);
