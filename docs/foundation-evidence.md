@@ -163,6 +163,12 @@ accepted the publish. Once it was available, `node scripts/verify-consumer.mjs
 without a user npm configuration. The strict TypeScript consumer completed
 and committed its versioned work. The release used the reviewed tarball
 and an interactive publish, so the source commit is recorded here.
+
+The release audit repeated the clean registry check on Node.js 24.23.0
+and Node.js 22.13.0. Both installed the pinned version, compiled the
+strict TypeScript consumer, and committed one batch. The minimum-runtime
+test used the official `node:22.13.0-bookworm-slim` image by digest
+`sha256:f5a0871ab03b035c58bdb3007c3d177b001c2145c18e81817b71624dcf7d8bff`.
 [npm package](https://www.npmjs.com/package/@fractalsynapse/agent/v/0.1.0) ·
 [Release preparation](https://github.com/fractalsynapse/assistant/pull/4)
 
@@ -358,10 +364,19 @@ capability selection, and missing sign-in.
 Two separate Compose projects used the same image digest with different
 named volumes. The first profile used the scoped lookup capability and
 committed its isolated record. The second waited for input. The first
-profile could not answer the second profile's request. A second worker instance
-could not take ownership of the second profile's volume while it was running. The second worker exited with code zero, recovered its exact
+profile could not answer the second profile's request. A second worker
+instance could not take ownership of the second profile's volume while it
+was running. The second worker exited with code zero, recovered its exact
 request, accepted the answer, and restarted with one durable commit. Both
 profiles retained exactly one receipt under their own scope and stopped cleanly.
 These two workloads used a local scripted App Server with external network
 access disabled. The maintainer confirmed one managed ChatGPT test account
 is available, leaving the two-account qualification open.
+
+The same published image accepted the runbook's sample profile through
+Compose and declined to run its queued batch while signed out. A scripted
+App Server then put that batch into a durable hold. After stopping the
+worker, a tar archive of the named volume was restored into a fresh
+Compose project's volume. The restored worker reported the exact run and
+request IDs, committed the answer once, and performed no work on a second
+pass. The original volume still contained the unanswered hold.

@@ -45,6 +45,17 @@ inbox's conditional commit. Bump the agent revision when its instructions
 or capability selection changes. Resolve any in-flight or waiting work
 for the prior revision before replacing the profile.
 
+The profile accepts only these fields. Compose injects the same JSON
+that the file-based entry point accepts.
+
+| Fields | Accepted values |
+| --- | --- |
+| `version`, `scope`, `stateDir` | Version `1`, a nonempty scope, and an absolute state path. |
+| `intervalMs` | Optional integer from 50 through 2,147,483,647 milliseconds. Default is 5,000. |
+| `agent.id`, `agent.revision`, `agent.instructions` | Nonempty strings. |
+| `agent.source`, `agent.capabilities` | `sqlite-inbox` and an array of registered capability names. Use an empty array for no capabilities. |
+| `codex.auth`, `codex.executable`, `codex.args`, `codex.home` | Required `chatgpt` auth. The optional executable and home paths must be absolute. Optional arguments are an array of strings. |
+
 ## Build and operate
 
 Build, sign in to a dedicated managed Codex profile, start the service, and
@@ -126,11 +137,29 @@ Inspect `status` after startup to find retained holds and committed work.
 Answer a retained hold using both of its current IDs. The worker resumes the
 held run and checks the existing receipt before repeating a commit.
 
-Before upgrading, stop the worker and record the verified image reference
-and profile revision. Keep a private backup of the stopped volume. It can
-contain both work data and the managed sign-in. Prefer restoring a known
-compatible image, profile, and volume backup as a set. Keep the newer
-volume available until you reconcile work accepted after the backup.
-Reauthenticate the restored profile if needed. Start with the prior verified
-digest and `--no-build`, wait for readiness, and confirm receipts with
-`status`. Use only one active owner for the volume throughout recovery.
+Before upgrading, record the verified image reference and profile
+revision. Stop the worker and archive its named volume. The archive can
+contain both work data and managed sign-in credentials. Store it privately.
+
+```sh
+umask 077
+docker compose stop worker
+docker compose run --rm -T --no-deps --pull never --entrypoint tar worker -C /data -cf - . > assistant-worker-data.tar
+```
+
+Restore the archive into a fresh Compose project's named volume using the
+same Compose files, matching profile, and verified image digest. If the
+profile comes from an override file, include it in both sets of commands.
+Keep the newer volume available until you reconcile work accepted after
+the backup. Reauthenticate the restored profile if needed.
+
+```sh
+docker compose --project-name assistant-restored run --rm -T --no-deps --pull never --entrypoint tar worker \
+  -C /data --no-same-owner --no-overwrite-dir -xf - < assistant-worker-data.tar
+docker compose --project-name assistant-restored up -d --no-build --wait
+docker compose --project-name assistant-restored run --rm -T --no-deps worker --profile-env status
+```
+
+The restored worker should show the archived request IDs and receipts.
+Use one active owner for the scope during recovery. See the
+[fresh-volume recovery drill](foundation-evidence.md#worker-011-release).
