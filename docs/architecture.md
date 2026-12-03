@@ -221,7 +221,9 @@ are separate release increments.
   reconcile from the authoritative task on startup, reconnect, or roughly
   every five minutes while work is outstanding. Poll sources without a feed.
   Store replay cursors where supported. Announce input requests, meaningful
-  failures, and completion. Summarize ordinary progress on request. Stop
+  failures, and completion. Announce when an authorized reporter list no
+  longer contains the watched Platfolio report in its configured scope.
+  Summarize ordinary progress on request. Stop
   polling a completed item. Routine reconciliation opens no voice session.
 - **Route input.** Speak one pending question at a time, naming its source.
   Bind the utterance to the selected task, request, and the announced

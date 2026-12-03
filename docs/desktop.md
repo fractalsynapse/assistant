@@ -350,7 +350,10 @@ connection stays inactive until cleanup can be retried.
 ### When a watched service denies access
 
 An authorization denial from the watch's authoritative endpoint makes
-that watch unavailable and invalidates its current question. The Assistant
+that watch unavailable and invalidates its current question. A valid
+Platfolio reporter list that omits the exact report in the configured
+site also makes the watch unavailable. The notice leaves the reason
+with the platform's access policy. The Assistant
 says which watch needs attention and asks the user to check the service
 connection in settings. A repeated denial produces one notice for that
 watch, including across restart. An authorized read clears the condition,
@@ -375,6 +378,38 @@ watch. A successful read cleared the denial. A later HTTP 403 produced a
 new notice. Connector tests also verified that ArcNexus MCP classifies
 HTTP 401 and 403 as access denials and leaves HTTP 503 on the ordinary
 transport failure path.
+
+For the local Platfolio reporter check, issue two sessions through the
+reference hub and spoke. Verify the author's session can read and watch
+the report. Advance the reference clock beyond its 30-minute reporter
+session lifetime and require a mic-off access notice. Repeat with a valid
+session from an unrelated reporter whose list omits the report. Use a fresh
+author handoff and add the exact watch under the new connection. Verify the
+author's current question arrives and the outsider's older watch stays
+unavailable. An unexpected response shape should stay on the transport
+failure path.
+
+#### Platfolio reporter expiry and scoped access rehearsal
+
+On December 3, 2026, the staged Linux executable
+`ece7d3278e3cd41f4ad78a627156b27e577fa0fabaa5752f4c4a2c5ec4707206`
+connected to the real local Platfolio hub and spoke on PostgreSQL 18.7.
+The run used reference `60d4564` and the guarded reply worktree recorded
+in [Paired local reference gateways](#paired-local-reference-gateways).
+The platform's support workflow issued the clarification. Advancing the
+fixture clock 31 minutes expired the original reporter session. The spoke
+rejected reads and replies from that session, and the desktop announced
+the access loss once with capture off. Restart preserved the denied watch
+and suppressed the acknowledged notice.
+
+A valid outsider session returned an empty reporter list and received
+its own access notice. The spoke denied its reply. A fresh handoff for the
+original reporter restored the exact report through a newly configured
+watch. Managed Codex spoke the current clarification, and a generated
+answer reached the original guarded request under the fresh session.
+The spoke retained one reply. The older watches remained unavailable.
+This rehearsal used local fixture identities and simulated audio.
+Deployed renewal and delegated access remain open.
 
 ### Ordinary reply design
 

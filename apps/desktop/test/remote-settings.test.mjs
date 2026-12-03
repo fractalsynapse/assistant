@@ -440,6 +440,8 @@ test('a denied watch alerts once across restart and another watch keeps working'
     async http(url, init) {
       assert.equal(init.method, 'GET');
       const first = url.origin === sites[0];
+      if (first && refused === 'missing') return Response.json([]);
+      if (first && refused === 'malformed') return Response.json({ reports: [] });
       if (first && refused) return new Response(null, { status: refused });
       const history = [{ id, by: 'maintainer', status: 'needs-clarification', message: 'Which color?' }];
       return Response.json([{ id, site: url.origin, status: first ? 'needs-clarification' : sibling, history }], {
@@ -463,7 +465,10 @@ test('a denied watch alerts once across restart and another watch keeps working'
   refused = 503;
   await current.watch.resume();
   assert.equal(current.watch.notice, undefined);
-  refused = 401;
+  refused = 'malformed';
+  await current.watch.resume();
+  assert.equal(current.watch.notice, undefined);
+  refused = 'missing';
   sibling = 'closed';
   await current.watch.resume();
   const denied = current.watch.notice;

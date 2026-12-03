@@ -1,5 +1,5 @@
 import { isRecord } from '../../codex/src/protocol.js';
-import { requireServiceAccess } from '../../mcp/src/http-access.js';
+import { requireServiceAccess, ServiceAccessDenied } from '../../mcp/src/http-access.js';
 import type { WatchAdapter, WatchReplyReceipt, WatchSnapshot } from './contracts.js';
 import { authorization, exactId, readSignal, requiredText, trustedOrigin, type Credential } from './remote-http.js';
 
@@ -55,9 +55,9 @@ export class PlatfolioWatch implements WatchAdapter {
       throw new Error('Platfolio report unavailable (' + response.status + ')');
     }
     const body: unknown = await response.json();
-    const reports = Array.isArray(body) ? body : [];
-    const report = reports.find((item: unknown) => isRecord(item) && item.id === id && item.site === this.scope);
-    if (!isRecord(report)) throw new Error('Expected exact report in the configured site');
+    if (!Array.isArray(body)) throw new Error('Invalid Platfolio reporter list');
+    const report = body.find((item: unknown) => isRecord(item) && item.id === id && item.site === this.scope);
+    if (!isRecord(report)) throw new ServiceAccessDenied('Expected exact report in the configured site');
     this.#guarded = response.headers.get('x-platfolio-support-reply-guard') === 'question-id-v1';
     return report;
   }
