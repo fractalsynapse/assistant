@@ -187,6 +187,16 @@ restart, and kept the old watch disabled after service replacement. The
 gateway integration tests also canceled an in-flight read on removal and
 kept a sibling scope active.
 
+The same binary exposed the three-field configuration form in a disposable
+system Chrome profile. Adding the endpoint and receipt showed the running
+watch. Removing the service marked it unavailable. A separate run with
+managed ChatGPT and generated speech announced a question with capture
+closed, accepted one reply against the exact receipt and gate, and restored
+the watch after restart without repeating the reply. The first voice attempt
+reached the announcement before a shortcut fixture error prevented input.
+Correcting the fixture delivered the simulated F12 press and release. Both
+checks used loopback services and kept physical audio closed.
+
 ### Monitor and adapter contracts
 
 The monitor stores connection, scope, and task identities independently of
