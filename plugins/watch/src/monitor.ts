@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { ServiceAccessDenied } from '../../mcp/src/http-access.js';
 import type {
   WatchAdapter, WatchCurrentResult, WatchIdentity, WatchNotice, WatchReplyResult, WatchRequest, WatchSnapshot, WatchStatus,
@@ -284,8 +285,9 @@ export class WatchMonitor {
     if (!snapshot?.request) return;
     const { id, kind, text } = snapshot.request;
     if (this.store.replied(key, id)) return;
-    const notice = { key: JSON.stringify([key, kind, id]), source: adapter.source, label: snapshot.label, kind, text };
-    if (kind === 'question' && adapter.answer && snapshot.request.canAnswer !== false) return { ...notice, replyToken: replyToken(key, id) };
+    const token = kind === 'question' ? replyToken(key, snapshot.request) : undefined;
+    const notice = { key: token ?? JSON.stringify([key, kind, id]), source: adapter.source, label: snapshot.label, kind, text };
+    if (token && adapter.answer && snapshot.request.canAnswer !== false) return { ...notice, replyToken: token };
     if (kind === 'review' && adapter.reviewLink && snapshot.request.review) return { ...notice, reviewToken: reviewToken(key, snapshot.request) };
     return notice;
   }
@@ -298,7 +300,7 @@ export class WatchMonitor {
       const request = current?.request;
       if (watch.terminal || !adapter?.answer || current?.state !== 'waiting' ||
           request?.kind !== 'question' || request.canAnswer === false) continue;
-      const candidate = replyToken(watch.key, request.id);
+      const candidate = replyToken(watch.key, request);
       if (token !== undefined ? token !== candidate : this.store.replied(watch.key, request.id)) continue;
       return { token: candidate, watch, request, adapter };
     }
@@ -400,8 +402,10 @@ function hasReplyReceipt(state: WatchSnapshot, gate: string, operation: string):
   return state.replyReceipts?.some((receipt) => receipt.operation === operation && receipt.request === gate) ?? false;
 }
 
-function replyToken(watch: string, request: string): string {
-  return 'watch:' + JSON.stringify([watch, request]);
+function replyToken(watch: string, request: WatchRequest): string {
+  // The gate can keep its ID after an edit. Persist a digest in the notice key.
+  const prompt = createHash('sha256').update(request.text).digest('hex');
+  return 'watch:' + JSON.stringify([watch, request.id, prompt]);
 }
 
 function reviewToken(watch: string, request: WatchRequest): string {

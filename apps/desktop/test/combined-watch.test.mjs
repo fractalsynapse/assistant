@@ -142,6 +142,17 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   await talk('start a task to say ready');
   assert.deepEqual(localWork, ['say ready']);
   assert.equal(watch.reply.source, 'ArcNexus');
+
+  controller.press();
+  arc = { ...arc, gate: { ...arcGate, question: 'Which backup region?' } };
+  await watch.resume();
+  controller.transcript('answer west', 'final');
+  controller.release();
+  await delay(820);
+  assert.deepEqual(writes, []);
+  assert.ok(spoken.some((message) => /no longer current/.test(message)));
+  assert.match(spoken.at(-1), /ArcNexus.*Which backup region/);
+
   await talk('answer west');
   assert.deepEqual(writes, ['arc']);
   assert.match(spoken.at(-1), /ArcNexus queued your reply/);
