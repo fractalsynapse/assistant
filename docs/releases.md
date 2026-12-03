@@ -56,7 +56,8 @@ See [desktop setup and permissions](desktop.md#build-and-start-the-local-candida
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
 The current candidate passed the
-[independent review announcement rehearsal](desktop.md#independent-review-announcements).
+[paired local reference gateways rehearsal](desktop.md#paired-local-reference-gateways)
+and the [independent review announcement rehearsal](desktop.md#independent-review-announcements).
 The preceding candidate passed the
 [replacement review and native browser rehearsal](desktop.md#replacement-review-and-native-browser-rehearsal).
 The preceding candidate passed the
