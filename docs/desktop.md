@@ -906,6 +906,31 @@ decision. The desktop checks each requested tool against the scoped catalog,
 executes admitted calls, and feeds their results back to the task as data.
 This uses ordinary App Server turns with the one embedded executable.
 
+#### Release stateful MCP sessions
+
+Exercise a stateful Streamable HTTP server that issues a session ID.
+Verify discovery and calls each end their session at the configured
+endpoint with the same bearer and session ID. Verify a stateless sibling
+works without a session cleanup request. If the server declines cleanup
+or does not respond, the client still closes its local transport with a
+bounded wait. Removing a service cancels its active operation, including
+while cleanup is pending, so a result from the removed service cannot
+reach the task afterward.
+
+The cleanup exchange follows the pinned SDK's
+[MCP Streamable HTTP session protocol](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports#session-management).
+
+On December 3, 2026, Linux candidate
+`ec43ef888651b103b6fd43677e74da1de46f3131f7a741a0e9b2b14e181214a9`
+used bundled Codex, managed sign-in, simulated audio, and isolated Secret
+Service. A loopback stateful MCP service issued a distinct ID for discovery
+and for the authorized call. It received two scoped cleanup requests. The
+task reported the verified guide. A second call returned its payload while
+the fixture held session cleanup. Removing the MCP entry closed that
+request and the task reported the result unavailable. A configured stateless
+sibling still returned its own guide. Connector tests also verified an
+HTTP 405 response and a stalled cleanup that reached its deadline.
+
 #### Remove a service during an active lookup
 
 Hold a permitted read-only response at a loopback MCP endpoint. Remove

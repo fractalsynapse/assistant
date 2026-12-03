@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { Context } from 'cordis';
+import { useMcpClient } from '../dist/plugins/mcp/src/client.js';
 import { mcpPlugin } from '../dist/plugins/mcp/src/plugin.js';
 import { SettingsStore } from '../dist/plugins/desktop/src/settings.js';
 import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
@@ -26,6 +27,8 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   let unauthorized = 0;
   let denied = 0;
   let calls = 0;
+  let endedSessions = 0;
+  const sessions = new Map();
   const server = createServer(async (req, res) => {
     const sibling = req.url === '/sibling/mcp';
     assert.ok(sibling || req.url === '/example/mcp');
@@ -36,17 +39,35 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
       unauthorized++;
       return res.writeHead(401).end();
     }
+    const session = req.headers['mcp-session-id'];
+    if (sibling) assert.equal(session, undefined);
+    if (req.method === 'DELETE') {
+      assert.equal(sibling, false);
+      assert.equal(sessions.get(session), authorization);
+      sessions.delete(session);
+      endedSessions++;
+      return res.writeHead(204).end();
+    }
     if (req.method !== 'POST') return res.writeHead(405).end();
     let body = '';
     for await (const chunk of req) body += chunk;
     const request = JSON.parse(body);
-    if (request.method === 'notifications/initialized') return res.writeHead(202).end();
     const reply = (result) => res.writeHead(200, { 'content-type': 'application/json' })
       .end(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }));
-    if (request.method === 'initialize') return reply({
-      protocolVersion: request.params.protocolVersion, capabilities: { tools: {} },
-      serverInfo: { name: 'documentation', version: '1' },
-    });
+    if (request.method === 'initialize') {
+      assert.equal(session, undefined);
+      if (!sibling) {
+        const id = randomUUID();
+        sessions.set(id, authorization);
+        res.setHeader('mcp-session-id', id);
+      }
+      return reply({
+        protocolVersion: request.params.protocolVersion, capabilities: { tools: {} },
+        serverInfo: { name: 'documentation', version: '1' },
+      });
+    }
+    if (!sibling) assert.equal(sessions.get(session), authorization);
+    if (request.method === 'notifications/initialized') return res.writeHead(202).end();
     if (request.method === 'tools/list') return reply({ tools: [{
       name: 'find_guide', description: 'Find a documentation guide.',
       inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
@@ -128,6 +149,8 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   assert.match(JSON.stringify(result), /guide is verified/);
   assert.ok(!JSON.stringify(result).includes(credential));
   assert.equal(calls, 1);
+  assert.equal(endedSessions, 3);
+  assert.equal(sessions.size, 0);
 
   const signal = new AbortController().signal;
   const task = service.task(signal);
@@ -162,6 +185,7 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   secrets.set(id, restricted);
   await assert.rejects(invoke('find_guide', { query: 'release' }));
   assert.equal(denied, 1);
+  assert.equal(sessions.size, 0);
   assert.equal(calls, 2);
 
   secrets.set(id, credential);
@@ -181,6 +205,7 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   assert.deepEqual([...secrets.keys()], [other.id]);
   assert.deepEqual(service.list().map(({ id }) => id), [other.id]);
   assert.equal(calls, 3);
+  assert.equal(sessions.size, 1);
   const surviving = await siblingTask.invoke('assistant_mcp_call', {
     service: other.id, tool: 'find_guide', arguments: { query: 'release' },
   });
@@ -201,4 +226,55 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
     assert.equal(params.collaborationMode.settings.developer_instructions, taskInstructions());
     return { status: 'completed' };
   } }, { threadId: 'conversation-thread', model: 'fixture', text: 'Check the guide again.', signal });
+});
+
+test('MCP session cleanup is bounded, and revocation during cleanup withholds the result', { timeout: 5000 }, async () => {
+  const url = new URL('https://mcp.example/tools');
+  for (const mode of ['unsupported', 'timeout', 'revoked']) {
+    const access = new AbortController();
+    const deleting = Promise.withResolvers();
+    let cleanupAbort;
+    let deleteSent = false;
+    const result = useMcpClient(url, 'Bearer fixture', access.signal, async (input, init) => {
+      assert.equal(String(input), url.href);
+      assert.equal(new Headers(init.headers).get('authorization'), 'Bearer fixture');
+      if (init.method === 'GET') return new Response(null, { status: 405 });
+      if (init.method === 'DELETE') {
+        assert.equal(new Headers(init.headers).get('mcp-session-id'), 'fixture-session');
+        deleteSent = true;
+        deleting.resolve();
+        if (mode === 'unsupported') return new Response(null, { status: 405 });
+        return new Promise((_, reject) => {
+          const waiting = setTimeout(() => reject(new Error('Cleanup request never cancelled')), 3000);
+          init.signal.addEventListener('abort', () => {
+            clearTimeout(waiting);
+            cleanupAbort = init.signal.reason;
+            reject(cleanupAbort);
+          }, { once: true });
+        });
+      }
+      const request = JSON.parse(init.body);
+      if (request.method === 'notifications/initialized') return new Response(null, { status: 202 });
+      const initializing = request.method === 'initialize';
+      if (!initializing) assert.equal(request.method, 'tools/list');
+      return Response.json({ jsonrpc: '2.0', id: request.id, result: initializing ? {
+        protocolVersion: request.params.protocolVersion, capabilities: { tools: {} },
+        serverInfo: { name: 'stateful fixture', version: '1' },
+      } : { tools: [] } }, {
+        headers: initializing ? { 'mcp-session-id': 'fixture-session' } : {},
+      });
+    }, (client) => client.listTools());
+    if (mode === 'revoked') {
+      const reason = new Error('Service removed');
+      const rejected = assert.rejects(result, reason);
+      await deleting.promise;
+      access.abort(reason);
+      await rejected;
+      assert.equal(cleanupAbort, reason);
+    } else {
+      assert.deepEqual(await result, { tools: [] });
+      assert.equal(deleteSent, true);
+      if (mode === 'timeout') assert.equal(cleanupAbort?.name, 'TimeoutError');
+    }
+  }
 });
