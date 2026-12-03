@@ -90,8 +90,9 @@ separate host-side check, the extracted standalone binary ran an isolated
 The command read a test marker, could not create a second file, and exited
 with code 2. Two separate signed-in model turns completed but produced no
 command-execution item, so they establish model turn completion only.
-Fresh managed sign-in and shell-backed work inside the packaged target
-remain open.
+The [staged candidate sandbox check](desktop.md#staged-candidate-sandbox-check)
+later verified a managed shell read and a denied write-only open through the
+packaged desktop. Fresh managed sign-in on that candidate remains open.
 
 ## Browser-free speech transport
 
