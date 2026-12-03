@@ -140,8 +140,11 @@ export class WatchStore {
       .run(outcome, watch, gate);
   }
 
-  interruptedReply(watch: string): boolean {
-    return !!this.#database.prepare("SELECT 1 FROM desktop_watch_replies WHERE watch = ? AND outcome = 'pending'").get(watch);
+  hasReplyToRecover(watch: string): boolean {
+    return !!this.#database.prepare(`
+      SELECT 1 FROM desktop_watch_replies WHERE watch = ?
+      AND (outcome = 'pending' OR (outcome = 'uncertain' AND operation IS NOT NULL))
+    `).get(watch);
   }
 
   unconfirmedReplies(watch: string) {

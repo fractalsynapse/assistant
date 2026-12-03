@@ -272,11 +272,21 @@ test('disconnect cancels a guarded reply and retries keyring cleanup after resta
 });
 
 
-test('an accepted Platfolio reply interrupted by shutdown is confirmed once after restart', { timeout: 6000 }, async (t) => {
+for (const [title, terminal] of [
+  ['an accepted Platfolio reply interrupted by shutdown is confirmed once after restart', false],
+  ['a terminal Platfolio report confirms its uncertain reply once after restart', true],
+]) {
+  test(title, { timeout: 6000 }, (t) => verifyReplyRecovery(t, terminal));
+}
+
+async function verifyReplyRecovery(t, terminal) {
   const dir = await mkdtemp(join(tmpdir(), 'assistant-recover-reply-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const secrets = new Map();
   const posted = Promise.withResolvers();
+  let rejectWrite;
+  let failedReads = 0;
+  let reads = 0;
   const id = '719893e0-90f6-4d69-af00-04281832eba9';
   const gate = 'a99d8385-fc9f-4b04-b6a8-50d21d6204f7';
   const site = 'https://support.example';
@@ -293,7 +303,14 @@ test('an accepted Platfolio reply interrupted by shutdown is confirmed once afte
     async http(url, { method, headers, body, signal }) {
       assert.equal(url.origin, site);
       assert.equal(headers.authorization, 'Bearer reporter-fixture');
-      if (method === 'GET') return Response.json([report], { headers: { 'x-platfolio-support-reply-guard': 'question-id-v1' } });
+      if (method === 'GET') {
+        reads++;
+        if (failedReads > 0) {
+          failedReads--;
+          return new Response(null, { status: 503 });
+        }
+        return Response.json([report], { headers: { 'x-platfolio-support-reply-guard': 'question-id-v1' } });
+      }
       assert.equal(url.pathname, '/api/v1/support/reports/' + id + '/reply');
       assert.equal(++writes, 1);
       const reply = JSON.parse(body);
@@ -301,8 +318,11 @@ test('an accepted Platfolio reply interrupted by shutdown is confirmed once afte
       assert.equal(reply.message, answer);
       history.push({ id: reply.id, by: 'submitter', status: 'under-review', message: answer });
       report.status = 'under-review';
-      posted.resolve();
-      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+      return new Promise((_, reject) => {
+        rejectWrite = reject;
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        posted.resolve();
+      });
     },
   };
   const first = await gateway(t, dir, options);
@@ -312,8 +332,18 @@ test('an accepted Platfolio reply interrupted by shutdown is confirmed once afte
   await first.watch.resume();
   const submitting = first.watch.answer(first.watch.reply.token, answer);
   await posted.promise;
+  if (terminal) report.status = 'closed';
   await first.watch.resume();
-  assert.equal(first.watch.notice, undefined);
+  if (terminal) {
+    assert.equal(first.watch.list()[0].status, 'completed');
+    assert.notEqual(first.watch.notice?.kind, 'reply-queued');
+    failedReads = 2;
+    rejectWrite(new Error('Response lost after acceptance'));
+    assert.equal(await submitting, 'uncertain');
+    assert.equal(failedReads, 0);
+  } else {
+    assert.equal(first.watch.notice, undefined);
+  }
   await first.close();
   assert.equal(await submitting, 'uncertain');
 
@@ -327,17 +357,19 @@ test('an accepted Platfolio reply interrupted by shutdown is confirmed once afte
   t.after(restarted.watch.onChange(() => controller.taskChanged()));
   await restarted.watch.resume();
   await new Promise(setImmediate);
-  assert.deepEqual(voiced, ['Platfolio Support report 719893e0 queued your reply.']);
+  const confirmation = ['Platfolio Support report 719893e0 queued your reply.'];
+  assert.deepEqual(voiced, terminal ? [...confirmation, 'Platfolio Support report 719893e0 finished.'] : confirmation);
   assert.equal(restarted.watch.notice, undefined);
+  const readsAfterConfirmation = reads;
   await restarted.close();
 
   const afterSpoken = await gateway(t, dir, options);
   await afterSpoken.watch.resume();
   assert.equal(afterSpoken.watch.notice, undefined);
+  if (terminal) assert.equal(reads, readsAfterConfirmation);
   assert.equal(writes, 1);
   assert.ok(!(await readFile(join(dir, 'watch.sqlite'))).includes(answer));
-});
-
+}
 
 test('a denied watch alerts once across restart and another watch keeps working', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'assistant-watch-access-'));

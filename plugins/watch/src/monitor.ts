@@ -194,7 +194,7 @@ export class WatchMonitor {
     if (!session) return;
     clearTimeout(this.#timer);
     const outstanding = this.store.list().filter((watch) =>
-      !watch.terminal || (recoverTerminal && this.store.interruptedReply(watch.key)));
+      !watch.terminal || (recoverTerminal && this.store.hasReplyToRecover(watch.key)));
     await Promise.all(outstanding.map((watch) => this.#read(watch, session.signal)));
     if (this.#session !== session) return;
     this.options.changed?.();
