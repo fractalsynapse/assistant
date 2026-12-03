@@ -115,6 +115,7 @@ export class WatchMonitor {
     const signal = this.#connectionSignal(watch.identity.connection, session.signal);
     const current = await this.#readReply(target, signal);
     if (!current || signal.aborted || this.#adapter(watch.identity) !== adapter) return 'unavailable';
+    this.#observe(watch, current);
     if (current.state !== 'waiting' || current.request?.kind !== 'question' || current.request.canAnswer === false ||
         current.request.id !== request.id || current.request.text !== request.text) {
       return 'stale';
@@ -132,14 +133,24 @@ export class WatchMonitor {
       }
       return 'queued';
     } catch {
-      if (signal.aborted || this.#adapter(watch.identity) !== adapter) return 'uncertain';
-      this.store.settleReply(watch.key, request.id, 'uncertain');
-      const observed = await this.#readReply(target, signal);
-      if (!observed) return 'uncertain';
-      return observed.request?.id === request.id ? 'uncertain-open' : 'uncertain-moved';
+      return await this.#reconcileReply(target, operation, signal);
     } finally {
       this.#submitting.delete(operation);
     }
+  }
+
+  async #reconcileReply(target: InputTarget, operation: string, signal: AbortSignal): Promise<WatchReplyResult> {
+    const { watch, request, adapter } = target;
+    if (signal.aborted || this.#adapter(watch.identity) !== adapter) return 'uncertain';
+    const observed = await this.#readReply(target, signal);
+    if (signal.aborted || this.#adapter(watch.identity) !== adapter) return 'uncertain';
+    const verified = observed && hasReplyReceipt(observed, request.id, operation);
+    this.store.settleReply(watch.key, request.id, verified ? 'queued' : 'uncertain');
+    if (!observed) return 'uncertain';
+    // Persist the reply result before a terminal snapshot stops further reads.
+    this.#observe(watch, observed);
+    if (verified) return 'queued';
+    return observed.request?.id === request.id ? 'uncertain-open' : 'uncertain-moved';
   }
 
   acknowledge(key: string): boolean {
@@ -312,7 +323,6 @@ export class WatchMonitor {
       return;
     }
     if (signal.aborted || this.#adapter(watch.identity) !== adapter) return;
-    this.#observe(watch, snapshot);
     return snapshot;
   }
 
@@ -361,8 +371,7 @@ export class WatchMonitor {
     for (const { gate, operation, interrupted } of this.store.unconfirmedReplies(key)) {
       const submitting = operation && this.#submitting.get(operation);
       if (submitting && !submitting.aborted) continue;
-      const verified = operation && state.replyReceipts?.some((receipt) => receipt.operation === operation && receipt.request === gate);
-      if (verified) {
+      if (operation && hasReplyReceipt(state, gate, operation)) {
         this.store.recoverReply(key, gate, operation, 'queued');
       } else if (interrupted) {
         const open = state.request?.kind === 'question' && state.request.id === gate;
@@ -384,6 +393,10 @@ export class WatchMonitor {
       this.#trackTimeline(watch, state.execution);
     }
   }
+}
+
+function hasReplyReceipt(state: WatchSnapshot, gate: string, operation: string): boolean {
+  return state.replyReceipts?.some((receipt) => receipt.operation === operation && receipt.request === gate) ?? false;
 }
 
 function replyToken(watch: string, request: string): string {

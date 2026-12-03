@@ -316,6 +316,33 @@ reply, and a dropped response after the server queues the work. Verify the
 same utterance never targets a different request and one watch stays
 responsive while another is waiting for a response.
 
+For a guarded Platfolio reply, the follow-up read can prove acceptance
+even if the report has already closed. Match the original request and
+operation before recording acceptance and the terminal outcome. Announce
+the queued reply and the report outcome separately. Exercise a dropped
+write response and one failed read before the terminal report becomes
+visible. Verify that the Assistant sends one write and stops polling the
+terminal report after the confirmation.
+
+#### Confirm a reply when the report closes
+
+The gateway regression reproduced a false uncertainty message after the
+fixture committed a reply, dropped the response, and returned a 503 on the
+next read. With the fix, it spoke the queued reply and the terminal outcome
+separately. Restart retained the closed report without sending another read
+or write to it.
+
+On December 3, 2026, the staged Linux executable
+`a91282541cb9b1d8be1fc71e8162279693b0e5a83aa7b34e96ac276d50bbf157`
+repeated the failure sequence with an isolated Secret Service, a loopback
+reporter endpoint, and managed Codex with generated speech. It recorded the
+exact reply as queued in SQLite from the terminal report, delivered audio
+to the simulated speaker with capture closed, and acknowledged the terminal
+notice. Restart kept the result with one write and no further report reads.
+One harness run timed out waiting for voice idle. A run that used a brief
+playback gap as its cue reached no reply write. The passing run waited for
+the clarification's voice session to close before the simulated F12 hold.
+
 #### Recover a reply interrupted by restart
 
 A reply attempt remains in the journal if the Assistant closes before its

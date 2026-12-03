@@ -22,6 +22,8 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   const arcGate = { id: 'operator-question', question: 'Which region?' };
   let arc = { id: receipt, request: { command: 'task_run' }, state: 'waiting', gate: arcGate };
   let plat = { id: report, site, status: 'received', history: [] };
+  let droppedRead = false;
+  let reportReads = 0;
   const writes = [];
   const path = join(dir, 'watches.sqlite');
   const fixture = {
@@ -62,6 +64,11 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
       assert.equal(credential, 'Bearer reporter-fixture');
       if (options.method === 'GET') {
         assert.equal(url.pathname, '/api/v1/support/reports');
+        reportReads++;
+        if (droppedRead) {
+          droppedRead = false;
+          return new Response(null, { status: 503 });
+        }
         return Response.json([plat], { headers: { 'x-platfolio-support-reply-guard': 'question-id-v1' } });
       }
       assert.equal(url.pathname, '/api/v1/support/reports/' + report + '/reply');
@@ -70,9 +77,10 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
       assert.equal(body.message, 'green');
       assert.match(body.id, /^[\da-f-]{36}$/);
       writes.push('plat');
-      plat = { ...plat, status: 'under-review', history: [...plat.history, {
+      plat = { ...plat, status: 'closed', history: [...plat.history, {
         id: body.id, by: 'submitter', status: 'under-review', message: body.message,
       }] };
+      droppedRead = true;
       throw new Error('Fixture dropped the response after committing');
     },
   };
@@ -144,10 +152,14 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   await watch.resume();
   await delay(0);
   assert.match(spoken.at(-1), /Platfolio.*Which color/);
+  const beforeReply = spoken.length;
   await talk('answer green');
   assert.deepEqual(writes, ['arc', 'plat']);
-  assert.match(spoken.at(-1), /Platfolio queued your reply/);
-  assert.deepEqual(watch.list().map(({ status }) => status), ['running', 'running']);
+  assert.deepEqual(spoken.slice(beforeReply), [
+    'Platfolio queued your reply.', 'Platfolio Support report 719893e0 finished.',
+  ]);
+  assert.deepEqual(watch.list().map(({ status }) => status), ['running', 'completed']);
+  const verifiedReportReads = reportReads;
 
   arc = { ...arc, state: 'waiting', gate: { id: 'review', question: 'Review the objective',
     review: { kind: 'objective', id: 'objective', revision: 'revision-1', drafts: [] } } };
@@ -163,6 +175,7 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
     await restored.desktopWatches.resume();
     assert.deepEqual(restored.desktopWatches.list().map(({ identity }) => identity.id), [receipt, report]);
     assert.deepEqual(writes, ['arc', 'plat']);
+    assert.equal(reportReads, verifiedReportReads);
   } finally {
     await restored.fiber.dispose();
   }
