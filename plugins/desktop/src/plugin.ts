@@ -10,7 +10,7 @@ import type { SettingsStore } from './settings.js';
 import { serveSettings } from './settings-server.js';
 import { DesktopShortcut, ShortcutGate } from './shortcut.js';
 import { LocalTaskStore } from './task-store.js';
-import { LocalTasks } from './tasks.js';
+import { LocalTasks, type DesktopTaskProfile } from './tasks.js';
 import { VoiceController } from './voice-controller.js';
 
 interface DesktopOptions {
@@ -19,6 +19,7 @@ interface DesktopOptions {
   codex: Omit<AppServerOptions, 'onRequest'>;
   settings: SettingsStore;
   registerShortcut: boolean;
+  taskProfile?: DesktopTaskProfile | undefined;
   report?: (error: Error) => void;
 }
 
@@ -56,7 +57,9 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
   context.effect(() => watches.onChange(() => controller?.taskChanged()));
   const store = new LocalTaskStore(join(options.stateDirectory, 'tasks.sqlite'));
   context.effect(() => () => store.close());
-  const local = new LocalTasks(server, store, options.workspace, (task) => controller?.taskChanged(task), context.desktopMcp);
+  const local = new LocalTasks(server, store, options.workspace, (task) => controller?.taskChanged(task), {
+    mcp: context.desktopMcp, profile: options.taskProfile,
+  });
   tasks = local;
   context.effect(() => async () => {
     await Promise.allSettled([local.close(), server.close()]);

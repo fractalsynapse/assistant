@@ -6,6 +6,16 @@ import { InputRequest, parseQuestions, type LocalQuestion } from './input-reques
 import type { LocalTask, LocalTaskStore } from './task-store.js';
 import { runDesktopTask, taskInstructions } from './task-execution.js';
 
+export interface DesktopTaskProfile {
+  model: string;
+  catalog: string;
+}
+
+interface TaskOptions {
+  mcp?: Pick<McpService, 'task'>;
+  profile?: DesktopTaskProfile | undefined;
+}
+
 interface Waiting {
   input: InputRequest;
   resolve: (result: unknown) => void;
@@ -25,7 +35,7 @@ export class LocalTasks {
     private readonly store: LocalTaskStore,
     private readonly workspace: string,
     private readonly changed: (task?: LocalTask) => void,
-    private readonly mcp?: Pick<McpService, 'task'>,
+    private readonly options: TaskOptions = {},
   ) {
     this.#turns = new CodexTurns(server);
     store.recover();
@@ -103,9 +113,11 @@ export class LocalTasks {
     const signal = AbortSignal.any([this.#stop.signal, this.server.signal]);
     let threadId: string | undefined;
     try {
-      const mcp = this.mcp?.task(signal);
+      const { mcp: services, profile } = this.options;
+      const mcp = services?.task(signal);
       const result = await this.server.request('thread/start', {
         cwd: this.workspace, ephemeral: true, approvalPolicy: 'never', sandbox: 'read-only',
+        ...(profile ? { model: profile.model, config: { model_catalog_json: profile.catalog, web_search: 'disabled' } } : {}),
         ...(mcp?.hasServices ? { developerInstructions: taskInstructions(mcp) } : {}),
       }, signal);
       if (!isRecord(result) || !isRecord(result.thread) || typeof result.thread.id !== 'string' ||

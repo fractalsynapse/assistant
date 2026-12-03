@@ -49,6 +49,31 @@ test('a blocking question binds to an exact task while an independent turn compl
   assert.equal(tasks.answer(question.token, 'blue'), false);
 });
 
+test('desktop tasks apply the packaged model catalog only to the read-only thread', async (context) => {
+  const directory = await mkdtemp(join(tmpdir(), 'assistant-task-model-'));
+  context.after(() => rm(directory, { force: true, recursive: true }));
+  const store = new LocalTaskStore(join(directory, 'tasks.sqlite'));
+  context.after(() => store.close());
+  const profile = { model: 'gpt-6.2-sol', catalog: join(directory, 'task-model.json') };
+  const requests = [];
+  const server = {
+    signal: new AbortController().signal,
+    onNotification: () => () => {},
+    async request(method, params) {
+      requests.push({ method, params });
+      throw new Error('Stop the fixture after observing thread configuration');
+    },
+  };
+  const tasks = new LocalTasks(server, store, directory, () => {}, { profile });
+  context.after(() => tasks.close());
+  const id = tasks.start('Read the marker');
+  await until(() => tasks.list().find((entry) => entry.id === id && entry.status === 'failed'));
+  assert.deepEqual(requests, [{ method: 'thread/start', params: {
+    cwd: directory, ephemeral: true, approvalPolicy: 'never', sandbox: 'read-only',
+    model: profile.model, config: { model_catalog_json: profile.catalog, web_search: 'disabled' },
+  } }]);
+});
+
 test('startup interrupts abandoned local turns and preserves completed history', async (context) => {
   const directory = await mkdtemp(join(tmpdir(), 'assistant-desktop-recovery-'));
   context.after(() => rm(directory, { force: true, recursive: true }));

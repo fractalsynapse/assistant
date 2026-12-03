@@ -202,6 +202,20 @@ account status again. Verify sign-out with an isolated profile and a delayed
 revocation response. Confirm the page shows Signed out and the profile's
 credential is gone, including after restarting the application.
 
+Packaged desktop tasks use a model catalog derived from the pinned Codex
+release. The catalog selects GPT-6.2-Sol with direct tools so Codex can run
+read-only workspace commands through the embedded App Server. The task
+thread disables built-in web search. Remote data stays available through
+configured MCP services. The realtime voice session uses its own settings.
+The generated catalog is non-executable data.
+
+For a packaged command check, use the configured shortcut to ask a managed
+task to read a marker file in a disposable workspace. Verify the task
+returns the marker, uses the native read-only sandbox, and stays available
+with the browser closed. Inspect the bundle for the pinned App Server
+and its task model metadata, and test that task-specific settings never
+enter the voice-session start request.
+
 The packaged app uses the system's PipeWire tools and the XDG Global
 Shortcuts portal through the host's `gjs` runtime. Set the push-to-talk
 shortcut in settings if you want to change F12.
@@ -514,6 +528,34 @@ left both records intact. The generated reply `green` resumed the first task.
 After a process restart, both task IDs and outcomes were unchanged and the
 microphone state was Off. The test used the embedded managed App Server,
 real SQLite, and simulated shortcut, capture, and playback devices.
+
+### Packaged workspace acceptance
+
+The original one-file candidate could complete spoken tasks that did not
+call workspace tools. GPT-6.2-Sol's default tool mode required the separate
+Codex Code Mode host for a request to read a local marker. Selecting
+GPT-5.5 returned an unsupported-model error on the managed account.
+The pinned GPT-6.2-Sol catalog with direct tools allowed the sandboxed read
+once the task disabled the built-in web tool, whose alternate schema the
+provider rejected.
+[Pinned Codex model catalog](https://github.com/openai/codex/blob/rust-v0.171.0-alpha.13/codex-rs/models-manager/models.json)
+
+The executable with SHA-256
+`827eb1f94acdc9ef9e739600024e60d6fae93107c8fb37e2545cd32f2fd17882`
+passed offline startup in Debian 13 with only the pinned companion
+executable. On Ubuntu, from an isolated copy of an authorized managed
+profile, the packaged assistant received the generated spoken request
+“Start a task to read marker dot text in the workspace.” The completed
+task returned the exact random marker, and the syscall trace showed a
+successful read-only open of `marker.txt`. The settings browser stayed
+closed, the microphone gate closed on release, and no physical audio
+device opened. A separate private stdio test against the pinned App
+Server read a fixture and denied a write under the read-only policy.
+A second generated-audio run let one task wait for a color while another
+completed. The exact answer resumed the waiting task, and both completed
+task records survived a restart.
+The candidate reused an earlier sign-in. Final distribution and live
+platform acceptance remain pending.
 
 ### Sign-out acceptance
 
