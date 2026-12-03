@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`9eab23d1f1bfaae312c280365480830ff032a95de9d0f3ac2ff6bf810f8e34c4`.
+`cc0d12083b5648f2478db5709f0cf0c3671125e14feecca2de2f47eb0c0e53a8`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -56,9 +56,10 @@ See [desktop setup and permissions](desktop.md#build-and-start-the-local-candida
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
 The current candidate passed offline launch in Debian 13 and verified
-[refreshing MCP services during a conversation](desktop.md#refresh-services-during-a-conversation).
-The preceding candidate verified
-[conversation history after restart](desktop.md#continuing-voice-conversation).
+[exact spoken replies after an independent task](desktop.md#late-final-between-holds).
+Previous candidates verified
+[refreshing MCP services during a conversation](desktop.md#refresh-services-during-a-conversation)
+and [conversation history after restart](desktop.md#continuing-voice-conversation).
 The preceding candidate verified
 [direct spoken questions](desktop.md#direct-spoken-requests) with managed
 Codex in a private PipeWire graph and on the operator's physical audio

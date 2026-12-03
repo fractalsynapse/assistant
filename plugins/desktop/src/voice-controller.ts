@@ -187,7 +187,8 @@ export class VoiceController {
   #schedule(input: Utterance): void {
     if (!input.released || !input.ready || !input.drained) return;
     clearTimeout(input.finish);
-    const complete = !input.partial.trim() && (input.parts.length || input.handoff);
+    // A handoff can precede its final by seconds, so it uses the recovery window.
+    const complete = !input.partial.trim() && !input.handoff && input.parts.length > 0;
     input.finish = setTimeout(() => {
       if (this.#input !== input) return;
       void this.#finish(input).catch((error) => this.#error(error)).finally(() => this.#announce());
@@ -204,8 +205,12 @@ export class VoiceController {
       }
       return;
     }
-    const text = input.handoff ? [...input.parts, input.handoff].join(' ') : input.parts.join(' ');
-    await this.#route(text, input.token, input.reviewToken);
+    if (input.handoff) {
+      // Stop the producer of the outstanding final before routing the fallback.
+      await this.voice.close();
+      input.parts.push(input.handoff);
+    }
+    await this.#route(input.parts.join(' '), input.token, input.reviewToken);
   }
 
   #clear(input: Utterance): void {

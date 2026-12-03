@@ -171,8 +171,9 @@ test('a silent tap does not block the next hold while voice connects', async (co
 test('an exact voice handoff dispatches user words once and a conflicting handoff cannot dispatch', async (context) => {
   context.mock.timers.enable({ apis: ['setTimeout'] });
   const commands = [];
+  let closes = 0;
   const controller = new VoiceController({ list: () => [], start: (text) => commands.push(text) }, {
-    prepare: async () => {}, hold() {}, interrupt() {}, speak: async () => {}, close: async () => {},
+    prepare: async () => {}, hold() {}, interrupt() {}, speak: async () => {}, close: async () => { closes++; },
   }, { capture: () => () => {} }, {
     enabled: () => true, microphone() {}, failure: (error) => { throw error; },
   });
@@ -190,8 +191,10 @@ test('an exact voice handoff dispatches user words once and a conflicting handof
     if (final) controller.transcript(final, 'final');
     await Promise.resolve();
     context.mock.timers.tick(5501);
+    await Promise.resolve();
     assert.deepEqual(commands, expected);
   }
+  assert.equal(closes, 3);
   await controller.pause();
 });
 
