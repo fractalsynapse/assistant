@@ -845,6 +845,28 @@ confirmed one ArcNexus reply, one guarded Platfolio reply, one
 authenticated MCP read, and the exact review URL. Both watches recovered
 their IDs and statuses with the microphone gate closed.
 
+#### Rehearsal after local desktop acceptance
+
+The paused-watch executable
+`d16d26705566ec5ec1d9c9bf132f1df1128bc9abc50521210c40d140df865c67`
+repeated the combined rehearsal on December 3, 2026 with managed Codex,
+generated audio, a simulated shortcut, isolated Secret Service, and loopback
+partner fixtures. The first run completed a local task but timed out waiting
+for the short generated ArcNexus reply. The fixture received no write in
+that run. The timeout alone did not identify where the reply was lost.
+
+A fresh run used full spoken answers for the same exact request IDs. The
+local Codex task returned Albany while both watches remained active. ArcNexus
+recovered the timeline cursor through MCP and its waiting gate received the
+exact region answer once. Resume reconciled the Platfolio question. The
+fixture dropped the response after accepting the guarded color answer, and
+the Assistant confirmed it in the report history without a second write.
+The review command opened the exact loopback native URL through the test
+launcher. The managed task made one authorized MCP guide lookup and
+reported its result. Both exact watch IDs and statuses recovered after
+restart with the microphone gate closed. The run used the same packaged
+bytes and only simulated partner identities.
+
 ### Packaged polling and terminal watches
 
 The same reproducible executable reported the five-minute default on
