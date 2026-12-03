@@ -63,6 +63,11 @@ Run one worker owner per volume. Compose checks `GET /health` without
 publishing a host port. The endpoint returns readiness. Stop the service
 with `docker compose stop` to retain state for the next run.
 
+The worker image includes the operating system's CA bundle for the embedded
+Codex process. Validate the bundle and start the real App Server from the
+image before running the scripted two-profile Compose check. Check managed
+account routing with a real signed-in profile locally before release.
+
 Use the same image and mounts for the following commands. Pass the profile
 path first, followed by the operation.
 
@@ -89,6 +94,10 @@ verifies that image through Compose. The workflow reports an
 `image:tag@sha256:…` reference. GHCR credentials come from the repository's
 Actions token. The dedicated worker's Codex sign-in stays on its own volume.
 [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+
+Managed App Server sign-in is used here for local Compose operation.
+Platfolio must select a supported authentication integration when it
+hosts a deployment. [Codex App Server authentication](https://learn.chatgpt.com/docs/app-server#auth-endpoints)
 
 To use a verified released digest locally, set `ASSISTANT_WORKER_IMAGE`
 to that reference and use `docker compose up -d --no-build`. Give Platfolio

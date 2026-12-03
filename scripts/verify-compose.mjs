@@ -10,6 +10,7 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const root = fileURLToPath(new URL('..', import.meta.url));
 const fixture = join(root, 'packages/agent/test/fixtures/app-server.mjs');
+const imageProbe = join(root, 'scripts/fixtures/worker-image-probe.mjs');
 const image = process.argv[2] ?? 'assistant-worker:local';
 const directory = await mkdtemp(join(tmpdir(), 'assistant-compose-'));
 const projects = [];
@@ -59,6 +60,9 @@ async function start(service, expectedImage) {
 
 try {
   const expectedImage = (await docker('image', 'inspect', '--format', '{{.Id}}', image)).stdout.trim();
+  const probe = await docker('run', '--rm', '--network', 'none', '--volume',
+    imageProbe + ':/opt/assistant/worker-image-probe.mjs:ro', '--entrypoint', 'node', image, '/opt/assistant/worker-image-probe.mjs');
+  process.stdout.write(probe.stdout);
   const [a, b] = await Promise.all([project('profile-a', 'Summarize on arrival'), project('profile-b', 'Request more input')]);
   await Promise.all([a.stdin('enqueue', 'same-key', '"isolated result"'), b.stdin('enqueue', 'same-key', '"ask"')]);
   await Promise.all([start(a, expectedImage), start(b, expectedImage)]);
