@@ -393,3 +393,10 @@ The subsequent greeting candidate had SHA-256
 The operator heard only a fragment of the greeting during a silent hold.
 The spoken task still completed. The operator chose to remove the greeting
 and keep spoken task questions and outcomes.
+
+The candidate without the intro has SHA-256
+`ea0c7dfd0f0174431edbb9dcb00f297e47f94fea89181821247775c68e23bcb2`.
+All 50 tests passed. The executable started in offline Debian 13, and a
+test using generated audio opened the first F12 hold silently. A real
+managed Codex task then asked a question with capture closed, received
+the generated answer on a new hold, and finished with the selected color.
