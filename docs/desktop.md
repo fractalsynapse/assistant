@@ -208,9 +208,11 @@ Pause in settings to close the microphone gate and voice session.
 ### Add an MCP service
 
 In **MCP services**, enter the complete Streamable HTTP endpoint URL, the
-server-issued token for your user and scope, and instructions describing
-when the Assistant should use the service. Use HTTPS for remote servers.
-Localhost HTTP is available for a disposable simulator. Removing a service
+required bearer token for your account on that server, and instructions
+describing when the Assistant should use the service. The server uses the
+token to determine which tools and data your account may access. Use HTTPS
+for remote servers. Localhost HTTP is available for a disposable simulator.
+Removing a service
 revokes local access and removes its token from Secret Service.
 
 For example, connect a documentation server with instructions to look up
@@ -223,9 +225,10 @@ microphone closed.
 Check that settings lists the endpoint and instructions, preserves the
 service after restart, and never returns its token. Verify a connected test
 service can list tools and execute an allowed read-only call. A missing
-token, invalid arguments, an undeclared tool, or a removed service must
-prevent execution. Exercise a service response that echoes the token and
-verify the response shown to Codex contains no credential.
+token, rejected token, or policy-denied call must prevent execution,
+including after successful discovery. Invalid arguments, undeclared tools,
+and removed services must also prevent execution. Exercise a service response
+that echoes the token and verify the result shown to Codex contains no credential.
 
 For MCP work, Codex returns a structured discovery, call, or completion
 decision. The desktop checks each requested tool against the scoped catalog,

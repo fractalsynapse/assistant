@@ -235,10 +235,12 @@ are separate release increments.
   local dispatch and notifications. Remote work stays with the platforms.
   Resuming reconciles its status. Voice is the everyday interface.
 
-Each MCP service entry has its Streamable HTTP endpoint URL, a required
-user-scoped bearer token, and task instructions. The settings page can add
-and remove any service without a platform selector. The desktop keeps the
-token in Secret Service and sends it only to the configured endpoint. Codex
+Every MCP connection requires a bearer token issued or accepted by that server.
+The server uses the token to identify the user and enforce their access policy
+when listing and calling tools. Each entry contains the Streamable HTTP endpoint
+URL, that token, and task instructions. The settings page can add and remove
+any service without a platform selector. The desktop keeps the token in
+Secret Service and sends it only to the configured endpoint. Codex
 receives the service instructions and requests the token-scoped catalog
 when a task needs it. A structured Codex decision requests each call and the
 desktop returns its result to the same task. The first generic execution path admits tools marked
