@@ -459,30 +459,42 @@ test('a spoken remote reply names its intent and retains the offered gate at sho
   assert.match(spoken[2], /no longer current/);
 });
 
-test('an explicit handoff opens the exact review captured at shortcut press', async () => {
+test('an explicit handoff opens the exact review captured at shortcut press after a missed transcript', async (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
   const opened = [];
+  const spoken = [];
+  let capture;
   const watches = {
     review: { token: 'review:one', source: 'ArcNexus' },
-    list: () => [],
     async reviewLink(token) {
       if (token === this.review.token) return 'https://app.arc.example/architect/?project=blue&receipt=' + token.split(':')[1];
     },
   };
   const controller = new VoiceController({ list: () => [] }, {
-    prepare: async () => {}, hold() {}, speak: async () => {},
-  }, { capture: () => () => {} }, {
+    prepare: async () => {}, hold() {}, feed() {}, interrupt() {}, close: async () => {},
+    async speak(text, current = () => true) { if (current()) spoken.push(text); },
+  }, { capture(receive) { capture = receive; return () => {}; } }, {
     enabled: () => true, microphone() {}, failure: (error) => { throw error; },
     async openReview(url) { opened.push(url); },
   }, watches);
+  async function releaseAfter(milliseconds) {
+    controller.release();
+    await Promise.resolve();
+    context.mock.timers.tick(milliseconds);
+    await Promise.resolve();
+  }
   controller.press();
   controller.transcript('open the review', 'final');
   watches.review = { token: 'review:new', source: 'ArcNexus' };
-  controller.release();
-  await delay(800);
+  await releaseAfter(750);
+  assert.deepEqual(opened, []);
+  controller.press();
+  capture(speechFrame());
+  await releaseAfter(5500);
+  assert.equal(spoken.at(-1), 'I did not catch the full request. Please repeat it.');
   assert.deepEqual(opened, []);
   controller.press();
   controller.transcript('open the review', 'final');
-  controller.release();
-  await delay(800);
+  await releaseAfter(750);
   assert.deepEqual(opened, ['https://app.arc.example/architect/?project=blue&receipt=new']);
 });
