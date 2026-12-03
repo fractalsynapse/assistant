@@ -1,31 +1,50 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { MouseGate } from '../dist/plugins/desktop/src/mouse.js';
+import { ShortcutGate } from '../dist/plugins/desktop/src/shortcut.js';
 import { VoiceController } from '../dist/plugins/desktop/src/voice-controller.js';
 
-function record(type, code, value) {
-  const data = Buffer.alloc(24);
-  data.writeUInt16LE(type, 16);
-  data.writeUInt16LE(code, 18);
-  data.writeInt32LE(value, 20);
-  return data;
-}
-
-test('side-button codes are gated and lost mouse events release capture', () => {
+test('the shortcut gate deduplicates activations and releases capture when the session is lost', () => {
   const held = [];
-  const gate = new MouseGate(() => 'side', (state) => held.push(state));
-  gate.receive(record(1, 0x110, 1));
-  gate.receive(record(1, 0x111, 1));
-  const down = record(1, 0x113, 1);
-  gate.receive(down.subarray(0, 9));
-  gate.receive(down.subarray(9));
-  gate.receive(record(0, 3, 0));
-  gate.receive(down);
-  gate.receive(record(0, 0, 0));
-  gate.receive(down);
-  gate.receive(record(1, 0x113, 0));
+  const gate = new ShortcutGate((state) => held.push(state));
+  gate.receive(false);
+  gate.receive(true);
+  gate.receive(true);
+  gate.cancel();
+  gate.receive(false);
+  gate.receive(true);
+  gate.receive(false);
   assert.deepEqual(held, [true, false, true, false]);
+});
+
+test('a missing shortcut release cancels capture and blocks repeated activations', async () => {
+  const calls = [];
+  const gate = new ShortcutGate((held, close) => calls.push([held, close]), 10);
+  gate.receive(true);
+  await delay(30);
+  gate.receive(true);
+  assert.deepEqual(calls, [[true, undefined], [false, 'timeout']]);
+  gate.receive(false);
+  gate.receive(true);
+  gate.receive(false);
+  assert.deepEqual(calls.slice(2), [[true, undefined], [false, 'released']]);
+});
+
+test('an interrupted capture closes the microphone and never dispatches the partial command', async () => {
+  const commands = [];
+  let captureClosed = false;
+  const controller = new VoiceController({ list: () => [], start: (text) => commands.push(text) }, {
+    prepare: async () => {}, hold() {}, interrupt() {},
+  }, { capture: () => () => { captureClosed = true; } }, {
+    enabled: () => true, greeting: () => false, microphone() {}, failure: (error) => { throw error; },
+  });
+  controller.press();
+  controller.transcript('start a task to say ready', true);
+  controller.release();
+  controller.cancelCapture();
+  await delay(800);
+  assert.equal(captureClosed, true);
+  assert.deepEqual(commands, []);
 });
 
 test('speech interrupts playback and a reply binds to the question heard at press time', async () => {

@@ -40,6 +40,7 @@ applicable acceptance cases before implementing the behavior.
 | P1.3 | Passed | Workspace transport and turn runner candidate | Ubuntu Linux, Node.js `24.23.0`, December 3, 2026 | Real child initialization and disposal. Scripted protocol covered correlation, early/interleaved events, interrupt, and disconnect. | [Shared App Server transport](foundation-evidence.md#shared-app-server-transport) |
 | P1.1–P1.2, P1.4 | Passed | Private package candidate | Linux and clean npm consumer, December 3, 2026 | Verified source boundaries, a durable versioned run, scoped capability checks, exact replies, recovery, and a complete batch through installed public exports. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
 | P2.1–P2.5 | Partial | Local Linux desktop candidate `sha256:fe3c034a79b1d958cbf21e643e4801e0d2d41fb806ebf75014ed4cfe9900d591` | Clean Debian container and Ubuntu desktop, December 3, 2026 | Booted with embedded App Server, played a signed-in announcement with capture off, verified exact parallel Codex task handling, and tested settings and mouse-gate logic. Fresh browser sign-in, physical capture, and the combined journey remain open. | [Desktop candidate results](desktop.md#candidate-results) |
+| P2.1–P2.3 | Partial | Linux shortcut candidate `sha256:476bd116cadd5c8028496eed52c0c87e50a5b290b6563db32bdcad47bfe39424` | Ubuntu GNOME 50.1 and offline Debian 13, December 3, 2026 | Fresh managed sign-in and a mic-off speaker test passed. Ctrl+Alt+Space received activation only. F9 received both events in a keyboard-only test. The new capture guard stays closed until it sees a release and cancels capture on timeout. A spoken end-to-end shortcut test remains open. | [Shortcut evidence](desktop.md#managed-sign-in-on-the-linux-executable) |
 | P3.1–P3.4 | Partial | Local Linux watch candidate `sha256:ff3abec6dfcb957b697b5144b5b88c011b9d8e83affe9d9624373bd1135026d3` | Linux desktop and protocol fixtures, December 3, 2026 | Verified that both watch adapters can read an exact resource, survive restart, suppress duplicate and routine announcements, and leave capture closed. Live accounts, ArcNexus feed replay, credential renewal, and native review handoff remain open. | [Remote watch candidate](desktop.md#remote-watch-candidate) |
 | P4.1–P4.2 | Partial | Compose worker image candidate | Linux Docker Compose and managed host profile, December 3, 2026 | Verified two test scopes, ready state, exclusive recovery, shutdown and persisted work through Compose. Real model work passed with a managed host profile. Two dedicated managed container identities remain unverified. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
 | P4.3 | Passed | Local image `sha256:c14be3375c9922ac10c574ac47c340abc90d1c3f9bfe4cd8261d8622424d2b71` | Docker Compose v5.6.0, December 3, 2026 | Ran two profiles through the actual Compose gateway with a scripted App Server; verified named volume persistence, a matching answer and image identity after restart. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
@@ -109,12 +110,14 @@ applicable acceptance cases before implementing the behavior.
   requirements. Complete managed ChatGPT sign-in, verify the connection
   state, then close the system browser. Inspect the bundle and running
   processes for browser dependencies.
-- [ ] **P2.2. Wake, talk, and interrupt.** Exercise a physical non-primary
-  mouse button and confirm left and right clicks leave capture closed.
+- [ ] **P2.2. Wake, talk, and interrupt.** Exercise the registered keyboard
+  shortcut and confirm the configured chord does not
+  trigger actions in the focused application. Verify the settings page can
+  change Ctrl+Alt+Space to a different portal-approved chord.
   Verify capture starts on press and closes on release. Let a greeting
   begin, talk over it, and verify playback stops while the utterance is
   captured. Check rapid press and release, unavailable microphone, and
-  device loss during capture.
+  shortcut session loss during capture.
 - [ ] **P2.3. Speak independently.** Trigger a Codex question and a task
   outcome with the mic off and the browser closed. Verify speech is audible
   and capture stays closed. Let voice go idle and verify the session closes

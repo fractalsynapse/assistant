@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isRecord } from '../../codex/src/protocol.js';
+import { defaultShortcut, shortcutBinding } from './shortcut-binding.js';
 
-export const mouseButtons = { middle: 0x112, side: 0x113, extra: 0x114, forward: 0x115, back: 0x116, task: 0x117 };
 export const voices = ['default', 'marin', 'cedar', 'alloy', 'sage', 'verse'] as const;
 
 export interface DesktopSettings {
-  button: keyof typeof mouseButtons;
+  shortcut: string;
   voice: typeof voices[number];
   persona: string;
   paused: boolean;
@@ -15,7 +15,7 @@ export interface DesktopSettings {
 }
 
 const defaults: DesktopSettings = {
-  button: 'side', voice: 'default', persona: 'Brief, clear and calm.', paused: false, greeting: true, watchMinutes: 5,
+  shortcut: defaultShortcut, voice: 'default', persona: 'Brief, clear and calm.', paused: false, greeting: true, watchMinutes: 5,
 };
 
 export class SettingsStore {
@@ -25,7 +25,9 @@ export class SettingsStore {
 
   static async open(path: string): Promise<SettingsStore> {
     try {
-      return new SettingsStore(path, parseSettings(JSON.parse(await readFile(path, 'utf8'))));
+      const saved: unknown = JSON.parse(await readFile(path, 'utf8'));
+      if (isRecord(saved)) delete saved.button;
+      return new SettingsStore(path, parseSettings(saved));
     } catch (error) {
       if (!isRecord(error) || error.code !== 'ENOENT') throw error;
       return new SettingsStore(path, defaults);
@@ -62,13 +64,14 @@ function parseSettings(input: unknown): DesktopSettings {
   if (!isRecord(input) || Object.keys(input).some((key) => !Object.hasOwn(defaults, key))) {
     throw new InvalidDesktopSettings('Invalid settings');
   }
-  const { button, voice, persona, paused, greeting, watchMinutes } = { ...defaults, ...input };
-  if (typeof button !== 'string' || !Object.hasOwn(mouseButtons, button) ||
+  const { shortcut, voice, persona, paused, greeting, watchMinutes } = { ...defaults, ...input };
+  const binding = shortcutBinding(shortcut);
+  if (!binding ||
       typeof voice !== 'string' || !voices.some((name) => name === voice) ||
       typeof persona !== 'string' || persona.length > 500 ||
       typeof paused !== 'boolean' || typeof greeting !== 'boolean' || typeof watchMinutes !== 'number' ||
       !Number.isInteger(watchMinutes) || watchMinutes < 1 || watchMinutes > 60) {
-    throw new InvalidDesktopSettings('Choose a supported button, voice and persona');
+    throw new InvalidDesktopSettings('Choose a supported shortcut, voice and persona');
   }
-  return { button: button as DesktopSettings['button'], voice: voice as DesktopSettings['voice'], persona, paused, greeting, watchMinutes };
+  return { shortcut: binding.display, voice: voice as DesktopSettings['voice'], persona, paused, greeting, watchMinutes };
 }

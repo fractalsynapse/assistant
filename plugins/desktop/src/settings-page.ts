@@ -1,4 +1,4 @@
-import { mouseButtons, voices } from './settings.js';
+import { voices } from './settings.js';
 
 const options = (values: readonly string[]) => values.map((value) =>
   '<option value="' + value + '">' +
@@ -24,7 +24,7 @@ export const page = `<!doctype html>
   <h1>Assistant settings</h1>
   <dl>
     <dt>ChatGPT</dt><dd id="account">Loading</dd>
-    <dt>Mouse</dt><dd id="mouse">Checking</dd>
+    <dt>Global shortcut</dt><dd id="shortcut-state">Checking</dd>
     <dt>Microphone</dt><dd id="microphone">Off</dd>
     <dt>Voice</dt><dd id="voice-state">Idle</dd>
   </dl>
@@ -32,11 +32,11 @@ export const page = `<!doctype html>
   <a id="open-sign-in" target="_blank" rel="noopener noreferrer" hidden>Open ChatGPT sign-in</a>
   <button type="button" id="sign-out" hidden>Sign out</button>
   <form id="settings">
-    <label for="button">Push-to-talk button</label><select id="button">${options(Object.keys(mouseButtons))}</select>
+    <label for="shortcut">Push-to-talk shortcut</label><input id="shortcut" maxlength="64" placeholder="Ctrl+Alt+Space" required>
     <label for="voice">Voice</label><select id="voice">${options(voices)}</select>
     <label for="persona">Speaking style</label><textarea id="persona" rows="3" maxlength="500"></textarea>
     <label for="watch-minutes">Watch refresh interval in minutes</label><input id="watch-minutes" type="number" min="1" max="60">
-    <label class="check"><input type="checkbox" id="greeting"> Play a greeting when I hold the button</label>
+    <label class="check"><input type="checkbox" id="greeting"> Play a greeting when I hold the shortcut</label>
     <label class="check"><input type="checkbox" id="paused"> Pause the assistant</label>
     <button type="submit">Save settings</button>
   </form>
@@ -73,7 +73,7 @@ if (fragment) {
   history.replaceState(null, '', '/');
 }
 const token = sessionStorage.getItem('assistant-settings') || '';
-const valueFields = ['button', 'voice', 'persona'];
+const valueFields = ['shortcut', 'voice', 'persona'];
 const checkboxFields = ['paused', 'greeting'];
 async function request(path, method, body) {
   const response = await fetch(path, {
@@ -83,7 +83,7 @@ async function request(path, method, body) {
   });
   const state = await response.json();
   if (!response.ok) throw new Error(state.error);
-  for (const [key, id] of [['account','account'], ['mouse','mouse'], ['microphone','microphone'], ['voice','voice-state']]) {
+  for (const [key, id] of [['account','account'], ['shortcut','shortcut-state'], ['microphone','microphone'], ['voice','voice-state']]) {
     field(id).textContent = state.status[key] || 'Unavailable';
   }
   const signedIn = state.status.account === 'Signed in';

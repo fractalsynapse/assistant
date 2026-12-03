@@ -4,10 +4,10 @@ import type { AppServerOptions } from '@fractalsynapse/agent/codex';
 import { openScopedAppServer } from '@fractalsynapse/agent/cordis';
 import { DesktopAccount, openBrowser } from './account.js';
 import { PipeWireAudio } from './audio.js';
-import { MouseGate, watchMouse } from './mouse.js';
 import { RealtimeVoice } from './realtime-voice.js';
 import type { SettingsStore } from './settings.js';
 import { serveSettings } from './settings-server.js';
+import { DesktopShortcut, ShortcutGate } from './shortcut.js';
 import { LocalTaskStore } from './task-store.js';
 import { LocalTasks } from './tasks.js';
 import { VoiceController } from './voice-controller.js';
@@ -17,7 +17,7 @@ interface DesktopOptions {
   workspace: string;
   codex: Omit<AppServerOptions, 'onRequest'>;
   settings: SettingsStore;
-  mouse?: string;
+  registerShortcut: boolean;
   report?: (error: Error) => void;
 }
 
@@ -60,7 +60,7 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
   context.effect(() => async () => {
     await Promise.allSettled([local.close(), server.close()]);
   });
-  const current = { voice: 'Idle', microphone: 'Off', mouse: 'Checking' };
+  const current = { voice: 'Idle', microphone: 'Off', shortcut: 'Inactive' };
   let playing = false;
   const account = new DesktopAccount(server, () => {
     if (!account.managed) void controller?.pause().catch(report);
@@ -82,10 +82,18 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
   }, watches);
   controller = voiceControl;
   context.effect(() => async () => { await voiceControl.pause(); await voice.dispose(); });
-  const mouse = new MouseGate(() => settings.current.button, (held) =>
-    held ? voiceControl.press() : voiceControl.release());
-  const unwatch = watchMouse(options.mouse, mouse, (state) => { current.mouse = state; });
-  context.effect(() => unwatch);
+  const gate = new ShortcutGate((held, close) => {
+    if (held) voiceControl.press();
+    else if (close === 'released') voiceControl.release();
+    else voiceControl.cancelCapture();
+  });
+  const shortcut = new DesktopShortcut(gate, (state) => { current.shortcut = state; });
+  const register = () => void shortcut.register(settings.current.shortcut).catch((error: Error) => {
+    current.shortcut = 'Keyboard shortcut unavailable';
+    report(error);
+  });
+  if (options.registerShortcut) register();
+  context.effect(() => () => shortcut.close());
   let previous = settings.current;
   const page = await serveSettings(settings, {
     status: () => ({
@@ -93,7 +101,7 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
       ...(account.loginUrl ? { loginUrl: account.loginUrl } : {}),
     }),
     change(next) {
-      if (next.button !== previous.button) mouse.release();
+      if (options.registerShortcut && (next.shortcut !== previous.shortcut || current.shortcut.includes('unavailable'))) register();
       if (next.paused) watches.pause();
       else if (previous.paused || next.watchMinutes !== previous.watchMinutes) void watches.resume().catch(report);
       if (next.paused || next.voice !== previous.voice || next.persona !== previous.persona) {

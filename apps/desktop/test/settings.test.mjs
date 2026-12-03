@@ -1,11 +1,23 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { SettingsStore } from '../dist/plugins/desktop/src/settings.js';
 import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
 import { DesktopAccount } from '../dist/plugins/desktop/src/account.js';
+import { ensureShortcutIdentity, shortcutAppId } from '../dist/plugins/desktop/src/shortcut-identity.js';
+
+test('the shortcut portal has a desktop identity and preserves an existing registration', async (context) => {
+  const folder = await mkdtemp(join(tmpdir(), 'assistant-shortcut-identity-'));
+  context.after(() => rm(folder, { force: true, recursive: true }));
+  await ensureShortcutIdentity(folder);
+  const file = join(folder, 'applications', shortcutAppId + '.desktop');
+  assert.match(await readFile(file, 'utf8'), /^\[Desktop Entry\]\nType=Application\nName=Assistant\nNoDisplay=true\nExec=/);
+  await writeFile(file, 'existing registration');
+  await ensureShortcutIdentity(folder);
+  assert.equal(await readFile(file, 'utf8'), 'existing registration');
+});
 
 test('managed sign-in exposes its pending link when the browser launch fails', async () => {
   const url = 'https://auth.openai.com/authorize?state=login-fixture';
@@ -32,6 +44,7 @@ test('local settings need their browser credential and same-origin writes', asyn
   const directory = await mkdtemp(join(tmpdir(), 'assistant-desktop-settings-'));
   context.after(() => rm(directory, { force: true, recursive: true }));
   const file = join(directory, 'settings.json');
+  await writeFile(file, JSON.stringify({ button: 'back', persona: 'Brief' }), { mode: 0o600 });
   const store = await SettingsStore.open(file);
   let signinCalls = 0;
   const local = await serveSettings(store, {
@@ -49,7 +62,9 @@ test('local settings need their browser credential and same-origin writes', asyn
   assert(!((await page.text()).includes(url.hash.slice(1))));
   assert.equal((await fetch(url.origin + '/api/settings')).status, 401);
   const load = await fetch(url.origin + '/api/settings', { headers: { authorization } });
-  assert.equal((await load.json()).settings.button, 'side');
+  const loaded = (await load.json()).settings;
+  assert.equal(loaded.shortcut, 'Ctrl+Alt+Space');
+  assert.equal(loaded.persona, 'Brief');
 
   const update = (origin, settings) => fetch(url.origin + '/api/settings', {
     method: 'PUT',
@@ -57,10 +72,12 @@ test('local settings need their browser credential and same-origin writes', asyn
     body: JSON.stringify(settings),
   });
   assert.equal((await update('https://example.test', { ...store.current, paused: true })).status, 403);
-  assert.equal((await update(url.origin, { ...store.current, button: 'left' })).status, 400);
-  assert.equal((await update(url.origin, { ...store.current, paused: true, button: 'back' })).status, 200);
+  assert.equal((await update(url.origin, { ...store.current, shortcut: 'Ctrl+' })).status, 400);
+  assert.equal((await update(url.origin, { ...store.current, paused: true, shortcut: 'Alt+Ctrl+F9' })).status, 200);
   assert.equal((await SettingsStore.open(file)).current.paused, true);
-  assert.equal((await SettingsStore.open(file)).current.button, 'back');
+  assert.equal((await SettingsStore.open(file)).current.shortcut, 'Ctrl+Alt+F9');
+  assert.equal((await update(url.origin, { ...store.current, shortcut: 'f9' })).status, 200);
+  assert.equal((await SettingsStore.open(file)).current.shortcut, 'F9');
   const login = await fetch(url.origin + '/api/sign-in', {
     method: 'POST', headers: { authorization, origin: url.origin },
   });

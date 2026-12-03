@@ -14,14 +14,14 @@ import { codexExecutable } from './asset.js';
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
-      'state-dir': { type: 'string' }, workspace: { type: 'string' }, mouse: { type: 'string' },
+      'state-dir': { type: 'string' }, workspace: { type: 'string' },
       codex: { type: 'string' }, 'codex-cli': { type: 'boolean' }, 'codex-home': { type: 'string' },
       'no-open': { type: 'boolean' }, doctor: { type: 'boolean' }, announce: { type: 'string' },
       notices: { type: 'boolean' }, help: { type: 'boolean' },
     },
   });
   if (values.help) {
-    console.log('Assistant [--workspace DIR] [--mouse DEVICE] [--state-dir DIR] [--no-open]');
+    console.log('Assistant [--workspace DIR] [--state-dir DIR] [--no-open]');
     console.log('Runtime check: --doctor. Development: --codex FILE [--codex-cli] [--codex-home DIR]');
     return;
   }
@@ -57,7 +57,7 @@ async function main(): Promise<void> {
     });
     await root.use(desktopPlugin, {
       stateDirectory: directory, workspace, settings,
-      ...(values.mouse ? { mouse: values.mouse } : {}),
+      registerShortcut: !values.doctor && !values.announce,
       codex: {
         executable, args: values['codex-cli'] ? ['app-server'] : [], cwd: workspace,
         environment: { HOME: homedir(), CODEX_HOME: codexHome, PATH: process.env.PATH ?? '/usr/bin:/bin' },

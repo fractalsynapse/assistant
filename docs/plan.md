@@ -112,7 +112,7 @@ See [Phase 1 acceptance](checklist.md#phase-1-shared-foundation).
 ## Phase 2. Local voice desktop
 
 1. Compose the Linux desktop gateway with local task state, App Server,
-   side-button input, audio, voice, and settings plugins. Build the package
+   global shortcut input, audio, voice, and settings plugins. Build the package
    around the qualified Codex asset. Route model output through the
    coordinator and typed capabilities for starting, checking, and answering
    local tasks.
@@ -122,7 +122,7 @@ See [Phase 1 acceptance](checklist.md#phase-1-shared-foundation).
    connection failures and recover or report Interrupted after restart.
 3. Deliver the local settings page and use the system browser for settings
    and authentication. Store secrets through the OS credential adapter.
-   Verify pause, resume, invalid settings, device loss, and sign-out. Ship
+   Verify pause, resume, invalid settings, shortcut session loss, and sign-out. Ship
    a direct user-session run path and record OS permissions and dependencies.
 
 See [Phase 2 acceptance](checklist.md#phase-2-local-voice-desktop).
