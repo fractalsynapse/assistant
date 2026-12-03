@@ -210,7 +210,7 @@ are separate release increments.
 ### Voice, settings, and task monitoring
 
 - **Wake and interrupt.** A shortcut registered by the desktop arms capture
-  while held. The default suggestion is Ctrl+Alt+Space. With no immediate speech, optionally say
+  on the first hold. The configurable default is F12. With no immediate speech, optionally say
   “How can I help?” or announce a waiting question. User speech interrupts
   playback without interrupting capture or unrelated work. Release, shortcut
   session loss, pause, and shutdown close the microphone. Audio output can start

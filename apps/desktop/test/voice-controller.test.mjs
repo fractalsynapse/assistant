@@ -117,7 +117,7 @@ test('a remote action is announced once with capture closed', async () => {
   assert.deepEqual(spoken, ['Platfolio Support report ab12 needs your input. Open the platform to reply.']);
 });
 
-test('a spoken remote reply names its intent and retains the offered gate at button press', async () => {
+test('a spoken remote reply names its intent and retains the offered gate at shortcut press', async () => {
   const spoken = [];
   const answers = [];
   const reply = { token: 'watch:one', source: 'ArcNexus', text: 'Which region?' };
@@ -154,7 +154,7 @@ test('a spoken remote reply names its intent and retains the offered gate at but
   assert.match(spoken[2], /no longer current/);
 });
 
-test('an explicit handoff opens the exact review captured by the side-button gesture', async () => {
+test('an explicit handoff opens the exact review captured at shortcut press', async () => {
   const opened = [];
   const watches = {
     review: { token: 'review:one', source: 'ArcNexus' },

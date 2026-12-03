@@ -56,9 +56,7 @@ export class DesktopShortcut {
     const child = spawn('gjs', ['-c', shortcutPortalProgram, shortcutAppId, id, binding.trigger], { stdio: ['ignore', 'pipe', 'ignore'] });
     const lines = createInterface({ input: child.stdout });
     let finalStatus = false;
-    let granted: string | undefined;
-    let pressed = false;
-    let verifiedRelease = false;
+    let registered = false;
     const closed = new Promise<void>((resolve) => child.once('close', () => {
       if (generation === this.#generation) {
         this.gate.cancel();
@@ -82,17 +80,10 @@ export class DesktopShortcut {
         const event: unknown = JSON.parse(line);
         if (!isRecord(event)) return;
         if (typeof event.binding === 'string') {
-          granted = event.binding;
-          this.status(granted + ' · press and release once to enable voice');
+          registered = true;
+          this.status(event.binding);
         }
-        if (typeof event.held === 'boolean' && granted) {
-          if (verifiedRelease) this.gate.receive(event.held);
-          else if (event.held) pressed = true;
-          else if (pressed) {
-            verifiedRelease = true;
-            this.status(granted);
-          }
-        }
+        if (typeof event.held === 'boolean' && registered) this.gate.receive(event.held);
         if (typeof event.status === 'string') {
           this.status(event.status);
           finalStatus = event.status.startsWith('Shortcut ');

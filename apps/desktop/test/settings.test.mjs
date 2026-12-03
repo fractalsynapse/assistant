@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { promisify } from 'node:util';
 import { SettingsStore } from '../dist/plugins/desktop/src/settings.js';
 import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
 import { DesktopAccount } from '../dist/plugins/desktop/src/account.js';
@@ -17,6 +19,21 @@ test('the shortcut portal has a desktop identity and preserves an existing regis
   await writeFile(file, 'existing registration');
   await ensureShortcutIdentity(folder);
   assert.equal(await readFile(file, 'utf8'), 'existing registration');
+});
+
+test('a registered shortcut sends its first press and release without a calibration tap', async (context) => {
+  const folder = await mkdtemp(join(tmpdir(), 'assistant-shortcut-events-'));
+  context.after(() => rm(folder, { force: true, recursive: true }));
+  await writeFile(join(folder, 'gjs'), `#!/bin/sh
+printf '%s\\n' '{"binding":"Press F12"}' '{"held":true}' '{"held":true}' '{"held":false}'
+`, { mode: 0o700 });
+  const shortcut = new URL('../dist/plugins/desktop/src/shortcut.js', import.meta.url).href;
+  const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '--eval', `
+    import { DesktopShortcut, ShortcutGate } from ${JSON.stringify(shortcut)};
+    const changes = new ShortcutGate((held, reason) => console.log(held ? 'pressed' : reason));
+    await new DesktopShortcut(changes, () => {}).register('F12');
+  `], { env: { ...process.env, PATH: folder, XDG_DATA_HOME: folder }, timeout: 3000 });
+  assert.equal(stdout, 'pressed\nreleased\n');
 });
 
 test('managed sign-in exposes its pending link when the browser launch fails', async () => {
@@ -44,6 +61,7 @@ test('local settings need their browser credential and same-origin writes', asyn
   const directory = await mkdtemp(join(tmpdir(), 'assistant-desktop-settings-'));
   context.after(() => rm(directory, { force: true, recursive: true }));
   const file = join(directory, 'settings.json');
+  assert.equal((await SettingsStore.open(file)).current.shortcut, 'F12');
   await writeFile(file, JSON.stringify({ button: 'back', persona: 'Brief' }), { mode: 0o600 });
   const store = await SettingsStore.open(file);
   let signinCalls = 0;
@@ -59,11 +77,13 @@ test('local settings need their browser credential and same-origin writes', asyn
   assert.equal(url.hostname, '127.0.0.1');
   const page = await fetch(url.origin);
   assert.equal(page.status, 200);
-  assert(!((await page.text()).includes(url.hash.slice(1))));
+  const markup = await page.text();
+  assert(!markup.includes(url.hash.slice(1)));
+  assert.match(markup, /id="shortcut"[^>]+placeholder="F12"/);
   assert.equal((await fetch(url.origin + '/api/settings')).status, 401);
   const load = await fetch(url.origin + '/api/settings', { headers: { authorization } });
   const loaded = (await load.json()).settings;
-  assert.equal(loaded.shortcut, 'Ctrl+Alt+Space');
+  assert.equal(loaded.shortcut, 'F12');
   assert.equal(loaded.persona, 'Brief');
 
   const update = (origin, settings) => fetch(url.origin + '/api/settings', {

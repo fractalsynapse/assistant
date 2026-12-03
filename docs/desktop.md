@@ -30,9 +30,10 @@ recovery. See [Phase 2 acceptance](checklist.md#phase-2-local-voice-desktop).
 
 The side-button trial opened the microphone and also affected the focused
 application. Production push-to-talk registers a shortcut through the XDG
-Global Shortcuts portal. The default suggestion is Ctrl+Alt+Space. Edit the
+Global Shortcuts portal. The default for new profiles is F12. Edit the
 shortcut in settings and approve the binding in the operating system when
-prompted. Display the binding the desktop granted. Keep capture closed
+prompted. Updates keep an existing saved shortcut. Display the binding the
+desktop granted. Keep capture closed
 while approval is pending or unavailable. Begin capture on activation and
 close it on deactivation, a changed binding, portal loss, or pause.
 For hosts that require application identity, the executable creates a hidden
@@ -45,19 +46,21 @@ stream were stopped and the operating system microphone indicator cleared.
 Bound each capture to 15 seconds. If release is missing or the shortcut
 session ends, discard that utterance and close capture. Ignore repeated
 activations until the desktop reports release or the shortcut is rebound.
-The first press and release in an unqualified shortcut session verifies the
-release signal with the microphone closed. A session without a release
-signal can register a shortcut while voice capture stays disabled.
+The first hold starts capture once the shortcut is registered and the
+assistant is signed in and active. Releasing the key closes capture without
+changing the assistant's enabled setting.
 The keyboard-only test on GNOME 50.1 saw repeated activation and no release
 for Ctrl+Alt+Space. F9 delivered both activation and release in the same
-desktop session. Set a function key in the configuration page when the
-default chord cannot complete its release check.
+desktop session.
 
 Holding Escape while pressing and releasing F1 produced both F1 events in
 a focused GTK 4 diagnostic window on GNOME 50.1. A keyboard-only request
 for the same combination returned zero registered shortcuts from the
 Global Shortcuts portal. Its trigger format accepts one key with optional
 standard modifiers. [XDG shortcut format](https://specifications.freedesktop.org/shortcuts/latest/)
+
+The F12 keyboard-only test verified the initial tap and a second press and
+release on GNOME 50.1. The focused GTK test window received neither F12 event.
 
 Exercise the shortcut with another application focused. Verify that ordinary
 typing and mouse interaction leave the microphone closed, activation opens
@@ -175,7 +178,7 @@ after the account is verified.
 
 The packaged app uses the system's PipeWire tools and the XDG Global
 Shortcuts portal through the host's `gjs` runtime. Set the push-to-talk
-shortcut in settings if you want to change Ctrl+Alt+Space.
+shortcut in settings if you want to change F12.
 Hold it, speak, and release it. For example, say “Start a task to summarize
 the files in this directory,” or “What is running?” When a task asks for
 input, the next hold targets the request that was current at press time.
@@ -331,3 +334,11 @@ The safer test build has SHA-256
 All 45 tests passed with a real App Server handshake, and the executable
 started in the offline Debian 13 container. The local keyboard-only F9
 probe showed both press and release while keeping microphone capture closed.
+
+The F12 candidate has SHA-256
+`9d4ca75236e0958d7173e91b4ec085fd60b001cf101be4fecc68a45c785e77ec`.
+All 45 tests passed, and the executable started in a network-disabled Debian
+13 container. The test build still required a tap before the first hold. It
+reported the microphone Off for the tap, Listening during the next hold, and
+Off on release. The operator heard neither a greeting nor a reply. The spoken
+trial created no local task. The test process and capture stream were stopped.

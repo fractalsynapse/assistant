@@ -6,7 +6,7 @@ const namedKeys = new Map([
   ['up', ['Up', 'Up']], ['down', ['Down', 'Down']], ['left', ['Left', 'Left']], ['right', ['Right', 'Right']],
 ]);
 
-export const defaultShortcut = 'Ctrl+Alt+Space';
+export const defaultShortcut = 'F12';
 
 /** Convert the settings-page notation to a normalized XDG shortcut trigger. */
 export function shortcutBinding(input: unknown): { display: string; trigger: string } | undefined {

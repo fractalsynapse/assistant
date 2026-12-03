@@ -1,4 +1,5 @@
 import { voices } from './settings.js';
+import { defaultShortcut } from './shortcut-binding.js';
 
 const options = (values: readonly string[]) => values.map((value) =>
   '<option value="' + value + '">' +
@@ -32,7 +33,7 @@ export const page = `<!doctype html>
   <a id="open-sign-in" target="_blank" rel="noopener noreferrer" hidden>Open ChatGPT sign-in</a>
   <button type="button" id="sign-out" hidden>Sign out</button>
   <form id="settings">
-    <label for="shortcut">Push-to-talk shortcut</label><input id="shortcut" maxlength="64" placeholder="Ctrl+Alt+Space" required>
+    <label for="shortcut">Push-to-talk shortcut</label><input id="shortcut" maxlength="64" placeholder="${defaultShortcut}" required>
     <label for="voice">Voice</label><select id="voice">${options(voices)}</select>
     <label for="persona">Speaking style</label><textarea id="persona" rows="3" maxlength="500"></textarea>
     <label for="watch-minutes">Watch refresh interval in minutes</label><input id="watch-minutes" type="number" min="1" max="60">
