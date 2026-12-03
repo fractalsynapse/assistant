@@ -287,6 +287,42 @@ reply, and a dropped response after the server queues the work. Verify the
 same utterance never targets a different request and one watch stays
 responsive while another is waiting for a response.
 
+#### Recover a reply interrupted by restart
+
+A reply attempt remains in the journal if the Assistant closes before its
+delivery is known. On the next authorized read, check for the exact remote
+receipt using the original report, request and operation IDs. Platfolio
+report history can confirm acceptance. ArcNexus's current receipt can show
+whether the gate is still open or has moved. Report that as uncertain when
+the remote state gives no exact receipt. Reconciliation sends no reply
+requests and stores no reply text. Use the native platform for manual
+follow-up.
+
+Keep that notice durable until speech accepts it. A later verified receipt
+can confirm an earlier uncertain delivery. Routine polling still stops for
+terminal watches. On startup or resume, a terminal watch from an earlier
+build can make a recovery read for an interrupted attempt that it still
+holds.
+
+Exercise an accepted guarded reply with its response interrupted before
+shutdown. Restart, verify the original receipt, and hear one confirmation
+with the microphone closed. Check a case where ArcNexus changes gates
+without proving delivery, and one where receipt evidence names the wrong
+request. Verify that a poll cannot announce an attempt that is still
+submitting, and that no recovery path repeats a write.
+
+On December 3, 2026, the single-file Linux candidate
+`54ad62f9fbe509ae536739052e73496a548ca0caef1b7ee6f8ecf0a8f97c0197`
+ran with managed Codex, generated audio, isolated Secret Service, and a
+loopback Platfolio reporter endpoint. The fixture recorded a guarded reply
+and held its HTTP response. The test stopped the desktop process and
+verified that the local attempt was still pending. Restart read the exact
+report and found the matching request and operation IDs. The confirmation
+reached the simulated speaker with capture closed and was acknowledged.
+A second restart did not repeat the confirmation. The fixture recorded
+one write throughout. Gateway tests also exercised an ArcNexus gate change
+and a legacy journal with an interrupted attempt on a terminal watch.
+
 ### Guarded Platfolio replies
 
 Permit a Platfolio voice reply only when the authorized reporter list

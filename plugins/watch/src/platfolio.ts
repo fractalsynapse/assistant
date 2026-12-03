@@ -1,5 +1,5 @@
 import { isRecord } from '../../codex/src/protocol.js';
-import type { WatchAdapter, WatchSnapshot } from './contracts.js';
+import type { WatchAdapter, WatchReplyReceipt, WatchSnapshot } from './contracts.js';
 import { authorization, exactId, readSignal, requiredText, trustedOrigin, type Credential } from './remote-http.js';
 
 export class PlatfolioWatch implements WatchAdapter {
@@ -64,35 +64,53 @@ export class PlatfolioWatch implements WatchAdapter {
 
 function snapshot(report: Record<string, unknown>, id: string, canAnswer: boolean): WatchSnapshot {
   const label = 'Support report ' + id.split('-')[0];
+  const replyReceipts = recordedReplies(report).map(({ request, operation }) => ({ request, operation }));
+  const details = { label, ...(replyReceipts.length ? { replyReceipts } : {}) };
   switch (report.status) {
     case 'received':
     case 'under-review':
-    case 'proposed': return { label, state: 'running' };
-    case 'closed': return { label, state: 'completed' };
+    case 'proposed': return { ...details, state: 'running' };
+    case 'closed': return { ...details, state: 'completed' };
     case 'needs-clarification': {
       const entries = history(report);
       const entry = clarificationBefore(entries, entries.length);
-      if (!entry || !requiredText(entry.id) || !requiredText(entry.message)) {
-        throw new Error('Platfolio clarification is unavailable');
-      }
-      return { label, state: 'waiting', request: { id: entry.id, kind: 'question', text: entry.message, canAnswer } };
+      if (!entry) throw new Error('Platfolio clarification is unavailable');
+      return { ...details, state: 'waiting', request: { id: entry.id, kind: 'question', text: entry.message, canAnswer } };
     }
     default: throw new Error('Unsupported Platfolio support status');
   }
 }
 
 function recorded(report: Record<string, unknown>, gate: string, operation: string, text: string): boolean {
-  const entries = history(report);
-  const index = entries.findIndex((entry) => isRecord(entry) && entry.id === operation &&
-    entry.by === 'submitter' && entry.message === text && entry.status === 'under-review');
-  return index >= 0 && clarificationBefore(entries, index)?.id === gate;
+  return recordedReplies(report).some((reply) => reply.operation === operation && reply.request === gate && reply.text === text);
+}
+
+function recordedReplies(report: Record<string, unknown>): (WatchReplyReceipt & { text: string })[] {
+  const replies: (WatchReplyReceipt & { text: string })[] = [];
+  let request: string | undefined;
+  for (const entry of history(report)) {
+    if (!isRecord(entry) || entry.status === undefined) continue;
+    if (request && entry.by === 'submitter' && entry.status === 'under-review' &&
+        requiredText(entry.id) && requiredText(entry.message)) {
+      replies.push({ request, operation: entry.id, text: entry.message });
+    }
+    request = clarification(entry)?.id;
+  }
+  return replies;
 }
 
 function history(report: Record<string, unknown>): readonly unknown[] {
   return Array.isArray(report.history) ? report.history : [];
 }
 
-function clarificationBefore(entries: readonly unknown[], before: number): Record<string, unknown> | undefined {
+function clarificationBefore(entries: readonly unknown[], before: number) {
   const transition = entries.slice(0, before).reverse().find((entry) => isRecord(entry) && entry.status !== undefined);
-  if (isRecord(transition) && transition.by === 'maintainer' && transition.status === 'needs-clarification') return transition;
+  return clarification(transition);
+}
+
+function clarification(entry: unknown) {
+  if (isRecord(entry) && entry.by === 'maintainer' && entry.status === 'needs-clarification' &&
+      requiredText(entry.id) && requiredText(entry.message)) {
+    return { id: entry.id, message: entry.message };
+  }
 }

@@ -3,9 +3,11 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
 import { WatchMonitor } from '../dist/plugins/watch/src/monitor.js';
 import { WatchStore } from '../dist/plugins/watch/src/store.js';
+import { watchKey } from '../dist/plugins/watch/src/contracts.js';
 
 const arc = { connection: 'operator-a', scope: 'project-a', id: 'one' };
 const plat = { connection: 'reporter-b', scope: 'site-b', id: 'one' };
@@ -227,6 +229,61 @@ test('the timeline resumes only the exact execution and ignores older cursors af
   assert.equal(sessions[2].id, 'two');
   assert.equal(sessions[2].after, undefined);
   assert.equal(recovered.notice, undefined);
+});
+
+test('restart reports an interrupted ArcNexus reply as uncertain after a gate change', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-recover-arc-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'watch.sqlite');
+  const saved = new WatchStore(path);
+  saved.add(arc);
+  const operation = saved.reserveReply(watchKey(arc), 'original');
+  saved.close();
+  const adapter = {
+    source: 'ArcNexus', scope: arc.scope,
+    async read() {
+      return { label: 'Build', state: 'waiting', request: { id: 'replacement', kind: 'question', text: 'What next?' },
+        replyReceipts: [{ request: 'replacement', operation }] };
+    },
+    async answer() { assert.fail('Recovery resubmitted a reply'); },
+  };
+  const monitor = new WatchMonitor(new WatchStore(path), new Map([[arc.connection, adapter]]));
+  t.after(() => monitor.close());
+  await monitor.resume();
+  assert.equal(monitor.notice.kind, 'reply-uncertain-moved');
+  assert.equal(monitor.acknowledge(monitor.notice.key), true);
+  assert.match(monitor.notice.text, /What next/);
+});
+
+test('a terminal legacy watch recovers a pending reply on startup without routine polling', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-recover-legacy-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'watches.sqlite');
+  const legacy = new DatabaseSync(path);
+  legacy.exec(`
+    CREATE TABLE desktop_watch_replies (
+      watch TEXT NOT NULL, gate TEXT NOT NULL, outcome TEXT NOT NULL,
+      PRIMARY KEY (watch, gate)
+    ) STRICT;
+  `);
+  legacy.prepare("INSERT INTO desktop_watch_replies VALUES (?, ?, 'pending')").run(watchKey(arc), 'legacy-question');
+  legacy.close();
+  const store = new WatchStore(path);
+  store.add(arc);
+  store.finish(watchKey(arc), 'Build', 'completed');
+  let reads = 0;
+  const adapter = {
+    source: 'ArcNexus', scope: arc.scope,
+    async read() { reads++; return { label: 'Build', state: 'completed' }; },
+  };
+  const monitor = new WatchMonitor(store, new Map([[arc.connection, adapter]]));
+  t.after(() => monitor.close());
+  await monitor.resume();
+  assert.equal(monitor.notice.kind, 'reply-uncertain-moved');
+  assert.equal(monitor.acknowledge(monitor.notice.key), true);
+  assert.equal(monitor.notice.kind, 'completed');
+  await monitor.reconcile();
+  assert.equal(reads, 1);
 });
 
 test('ordinary replies revalidate the exact gate and survive an ambiguous response without replay', async (t) => {

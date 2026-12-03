@@ -21,6 +21,7 @@ interface InputTarget {
 export class WatchMonitor {
   readonly #current = new Map<string, WatchSnapshot>();
   readonly #pending = new Map<string, Promise<void>>();
+  readonly #submitting = new Map<string, AbortSignal>();
   readonly #connectionLifetimes = new Map<string, AbortController>();
   readonly #feeds = new Map<string, WatchSubscription>();
   readonly #timelines = new Map<string, { execution: string; subscription: WatchSubscription }>();
@@ -121,6 +122,7 @@ export class WatchMonitor {
     if (this.reply?.token !== token) return 'stale';
     const operation = this.store.reserveReply(watch.key, request.id);
     if (!operation) return 'stale';
+    this.#submitting.set(operation, signal);
     try {
       const queued = await adapter.answer!(watch.identity.id, request.id, text.trim(), signal, operation);
       if (!signal.aborted && this.#adapter(watch.identity) === adapter) {
@@ -134,6 +136,8 @@ export class WatchMonitor {
       const observed = await this.#readReply(target, signal);
       if (!observed) return 'uncertain';
       return observed.request?.id === request.id ? 'uncertain-open' : 'uncertain-moved';
+    } finally {
+      this.#submitting.delete(operation);
     }
   }
 
@@ -146,7 +150,7 @@ export class WatchMonitor {
   async resume(): Promise<void> {
     if (this.#closed) throw new Error('Watch monitor is closed');
     this.#session ??= new AbortController();
-    await this.reconcile();
+    await this.reconcile(true);
   }
 
   pause(): void {
@@ -171,11 +175,12 @@ export class WatchMonitor {
     this.options.changed?.();
   }
 
-  async reconcile(): Promise<void> {
+  async reconcile(recoverTerminal = false): Promise<void> {
     const session = this.#session;
     if (!session) return;
     clearTimeout(this.#timer);
-    const outstanding = this.store.list().filter((watch) => !watch.terminal);
+    const outstanding = this.store.list().filter((watch) =>
+      !watch.terminal || (recoverTerminal && this.store.interruptedReply(watch.key)));
     await Promise.all(outstanding.map((watch) => this.#read(watch, session.signal)));
     if (this.#session !== session) return;
     this.options.changed?.();
@@ -252,6 +257,12 @@ export class WatchMonitor {
   #notice({ key, identity, label, terminal }: StoredWatch): WatchNotice | undefined {
     const adapter = this.#adapter(identity);
     if (!adapter) return;
+    for (const { gate, recovery } of this.store.recoveredReplies(key)) {
+      const noticeKey = JSON.stringify([key, gate, 'recovered-reply', recovery]);
+      if (!this.store.acknowledged(noticeKey)) {
+        return { key: noticeKey, source: adapter.source, label: this.#current.get(key)?.label ?? label, kind: `reply-${recovery}` };
+      }
+    }
     if (terminal) return { key: JSON.stringify([key, terminal]), source: adapter.source, label, kind: terminal };
     const snapshot = this.#current.get(key);
     if (!snapshot?.request) return;
@@ -329,7 +340,22 @@ export class WatchMonitor {
       return;
     }
     if (signal.aborted || this.#adapter(identity) !== adapter) return;
-    this.#observe(watch, state);
+    this.#recoverReplies(key, state);
+    if (!watch.terminal) this.#observe(watch, state);
+  }
+
+  #recoverReplies(key: string, state: WatchSnapshot): void {
+    for (const { gate, operation, interrupted } of this.store.unconfirmedReplies(key)) {
+      const submitting = operation && this.#submitting.get(operation);
+      if (submitting && !submitting.aborted) continue;
+      const verified = operation && state.replyReceipts?.some((receipt) => receipt.operation === operation && receipt.request === gate);
+      if (verified) {
+        this.store.recoverReply(key, gate, operation, 'queued');
+      } else if (interrupted) {
+        const open = state.request?.kind === 'question' && state.request.id === gate;
+        this.store.recoverReply(key, gate, operation, open ? 'uncertain-open' : 'uncertain-moved');
+      }
+    }
   }
 
   #observe(watch: StoredWatch, state: WatchSnapshot): void {

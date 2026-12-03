@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../../journal/src/database.js';
-import { watchKey, type TimelinePoint, type WatchIdentity, type WatchOutcome } from './contracts.js';
+import { watchKey, type TimelinePoint, type WatchIdentity, type WatchOutcome, type WatchReplyRecovery } from './contracts.js';
 
 const readiness = 'INTEGER NOT NULL DEFAULT 1 CHECK (ready IN (0, 1))';
+const recoveryColumn = "TEXT CHECK (recovery IN ('queued', 'uncertain-open', 'uncertain-moved'))";
 
 export interface WatchConnection {
   id: string;
@@ -35,7 +36,7 @@ export class WatchStore {
       CREATE TABLE IF NOT EXISTS desktop_watch_replies (
         watch TEXT NOT NULL, gate TEXT NOT NULL,
         outcome TEXT NOT NULL CHECK (outcome IN ('pending', 'queued', 'uncertain')),
-        operation TEXT,
+        operation TEXT, recovery ${recoveryColumn},
         PRIMARY KEY (watch, gate)
       ) STRICT;
       CREATE TABLE IF NOT EXISTS desktop_watch_cursors (
@@ -51,6 +52,7 @@ export class WatchStore {
     this.#ensureColumn('desktop_watch_connections', 'web_origin');
     this.#ensureColumn('desktop_watch_connections', 'ready', readiness);
     this.#ensureColumn('desktop_watch_replies', 'operation');
+    this.#ensureColumn('desktop_watch_replies', 'recovery', recoveryColumn);
   }
 
   connections(): readonly WatchConnection[] {
@@ -124,6 +126,32 @@ export class WatchStore {
       .run(outcome, watch, gate);
   }
 
+  interruptedReply(watch: string): boolean {
+    return !!this.#database.prepare("SELECT 1 FROM desktop_watch_replies WHERE watch = ? AND outcome = 'pending'").get(watch);
+  }
+
+  unconfirmedReplies(watch: string) {
+    return this.#database.prepare(
+      "SELECT gate, operation, outcome FROM desktop_watch_replies WHERE watch = ? AND outcome != 'queued' ORDER BY rowid",
+    ).all(watch).map(({ gate, operation, outcome }) => ({
+      gate: String(gate), operation: typeof operation === 'string' ? operation : null,
+      interrupted: outcome === 'pending',
+    }));
+  }
+
+  recoverReply(watch: string, gate: string, operation: string | null, recovery: WatchReplyRecovery): void {
+    this.#database.prepare(`
+      UPDATE desktop_watch_replies SET outcome = ?, recovery = ?
+      WHERE watch = ? AND gate = ? AND operation IS ? AND outcome != 'queued'
+    `).run(recovery === 'queued' ? 'queued' : 'uncertain', recovery, watch, gate, operation);
+  }
+
+  recoveredReplies(watch: string) {
+    return this.#database.prepare(
+      'SELECT gate, recovery FROM desktop_watch_replies WHERE watch = ? AND recovery IS NOT NULL ORDER BY rowid',
+    ).all(watch).map(({ gate, recovery }) => ({ gate: String(gate), recovery: recovery as WatchReplyRecovery }));
+  }
+
   cursor(watch: string, execution: string): string | undefined {
     const value = this.#database.prepare('SELECT cursor FROM desktop_watch_cursors WHERE watch = ? AND execution = ?')
       .get(watch, execution)?.cursor;
@@ -145,7 +173,7 @@ export class WatchStore {
   }
 
   #ensureColumn(table: 'desktop_watch_connections' | 'desktop_watch_replies',
-                column: 'feed_origin' | 'web_origin' | 'operation' | 'ready', definition = 'TEXT'): void {
+                column: 'feed_origin' | 'web_origin' | 'operation' | 'ready' | 'recovery', definition = 'TEXT'): void {
     if (!this.#database.prepare('PRAGMA table_info(' + table + ')').all().some(({ name }) => name === column)) {
       this.#database.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + definition);
     }

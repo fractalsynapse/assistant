@@ -9,6 +9,7 @@ import { mcpPlugin } from '../dist/plugins/mcp/src/plugin.js';
 import { watchPlugin } from '../dist/plugins/watch/src/plugin.js';
 import { SettingsStore } from '../dist/plugins/desktop/src/settings.js';
 import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
+import { VoiceController } from '../dist/plugins/desktop/src/voice-controller.js';
 
 async function gateway(t, dir, options) {
   const root = new Context();
@@ -268,4 +269,71 @@ test('disconnect cancels a guarded reply and retries keyring cleanup after resta
   assert.equal((await restarted.request('/api/disconnect', { connection: source })).status, 200);
   assert.deepEqual(restarted.watch.status().connections.map(({ id }) => id), [other]);
   assert.deepEqual([...secrets.keys()], [other]);
+});
+
+
+test('an accepted Platfolio reply interrupted by shutdown is confirmed once after restart', { timeout: 6000 }, async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-recover-reply-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const secrets = new Map();
+  const posted = Promise.withResolvers();
+  const id = '719893e0-90f6-4d69-af00-04281832eba9';
+  const gate = 'a99d8385-fc9f-4b04-b6a8-50d21d6204f7';
+  const site = 'https://support.example';
+  const answer = 'This is a private reply fixture.';
+  const history = [{ id: gate, by: 'maintainer', status: 'needs-clarification', message: 'What happened?' }];
+  const report = { id, site, status: 'needs-clarification', history };
+  let writes = 0;
+  const options = {
+    vault: {
+      async get(key) { return secrets.get(key); },
+      async set(key, value) { secrets.set(key, value); },
+      async clear(key) { secrets.delete(key); },
+    },
+    async http(url, { method, headers, body, signal }) {
+      assert.equal(url.origin, site);
+      assert.equal(headers.authorization, 'Bearer reporter-fixture');
+      if (method === 'GET') return Response.json([report], { headers: { 'x-platfolio-support-reply-guard': 'question-id-v1' } });
+      assert.equal(url.pathname, '/api/v1/support/reports/' + id + '/reply');
+      assert.equal(++writes, 1);
+      const reply = JSON.parse(body);
+      assert.equal(reply.expectedQuestionId, gate);
+      assert.equal(reply.message, answer);
+      history.push({ id: reply.id, by: 'submitter', status: 'under-review', message: answer });
+      report.status = 'under-review';
+      posted.resolve();
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+    },
+  };
+  const first = await gateway(t, dir, options);
+  const connected = await first.request('/api/connections', { kind: 'platfolio', origin: site, scope: site, credential: 'reporter-fixture' });
+  const { remote: { connections: [{ id: connection }] } } = await connected.json();
+  assert.equal((await first.request('/api/watches', { connection, task: id })).status, 200);
+  await first.watch.resume();
+  const submitting = first.watch.answer(first.watch.reply.token, answer);
+  await posted.promise;
+  await first.watch.resume();
+  assert.equal(first.watch.notice, undefined);
+  await first.close();
+  assert.equal(await submitting, 'uncertain');
+
+  const restarted = await gateway(t, dir, options);
+  const voiced = [];
+  const controller = new VoiceController({ list: () => [] }, {
+    async speak(text, current) { if (current()) voiced.push(text); },
+  }, { capture() { assert.fail('Recovery opened the microphone'); } }, {
+    enabled: () => true, microphone() {}, failure: (error) => { throw error; },
+  }, restarted.watch);
+  t.after(restarted.watch.onChange(() => controller.taskChanged()));
+  await restarted.watch.resume();
+  await new Promise(setImmediate);
+  assert.deepEqual(voiced, ['Platfolio Support report 719893e0 queued your reply.']);
+  assert.equal(restarted.watch.notice, undefined);
+  await restarted.close();
+
+  const afterSpoken = await gateway(t, dir, options);
+  await afterSpoken.watch.resume();
+  assert.equal(afterSpoken.watch.notice, undefined);
+  assert.equal(writes, 1);
+  assert.ok(!(await readFile(join(dir, 'watch.sqlite'))).includes(answer));
 });
