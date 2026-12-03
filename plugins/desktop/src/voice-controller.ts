@@ -1,0 +1,229 @@
+import { audible, type AudioDevice } from './audio.js';
+import type { WatchNotice, WatchStatus } from '../../watch/src/contracts.js';
+import type { LocalQuestion } from './input-request.js';
+import type { VoiceLink } from './realtime-voice.js';
+import type { LocalTask } from './task-store.js';
+
+interface VoiceTasks {
+  readonly question: LocalQuestion | undefined;
+  start(text: string): string;
+  answer(token: string, text: string): boolean;
+  list(): readonly LocalTask[];
+}
+
+interface VoiceActions {
+  enabled(): boolean;
+  greeting(): boolean;
+  microphone(state: string): void;
+  failure(error: Error): void;
+}
+
+interface VoiceWatches {
+  readonly notice: WatchNotice | undefined;
+  list(): readonly WatchStatus[];
+  acknowledge(key: string): boolean;
+}
+
+interface Utterance {
+  token: string | undefined;
+  parts: string[];
+  spoken: boolean;
+  released: boolean;
+  ready: boolean;
+  stopCapture?: () => void;
+  greeting?: ReturnType<typeof setTimeout>;
+  finish?: ReturnType<typeof setTimeout>;
+}
+
+export class VoiceController {
+  #input: Utterance | undefined;
+  #announced: string | undefined;
+  #completion: LocalTask[] = [];
+  #reporting = false;
+
+  constructor(
+    private readonly tasks: VoiceTasks,
+    private readonly voice: VoiceLink,
+    private readonly audio: AudioDevice,
+    private readonly state: VoiceActions,
+    private readonly watches?: VoiceWatches,
+  ) {}
+
+  press(): void {
+    if (this.#input || !this.state.enabled()) return;
+    const input: Utterance = {
+      token: this.tasks.question?.token, parts: [], spoken: false, released: false, ready: false,
+    };
+    this.#input = input;
+    this.voice.hold(true);
+    this.state.microphone('Connecting');
+    const connecting = this.voice.prepare();
+    input.stopCapture = this.audio.capture((frame) => this.#capture(input, frame), (error) => this.#failed(input, error));
+    void connecting.then(() => {
+      if (this.#input !== input) return;
+      input.ready = true;
+      if (input.released) this.#schedule(input);
+      else this.state.microphone('Listening');
+    }, (error: unknown) => this.#failed(input, error));
+    if (this.state.greeting() && !input.token) {
+      input.greeting = setTimeout(() => {
+        if (this.#canGreet(input)) {
+          void this.voice.speak('How can I help?', () => this.#canGreet(input)).catch((error) => this.#error(error));
+        }
+      }, 350);
+    }
+  }
+
+  release(): void {
+    const input = this.#input;
+    if (!input || input.released) return;
+    input.released = true;
+    clearTimeout(input.greeting);
+    input.stopCapture?.();
+    this.state.microphone('Off');
+    this.voice.hold(false);
+    if (input.ready) this.#schedule(input);
+  }
+
+  transcript(text: string, final: boolean): void {
+    const input = this.#input;
+    if (!input || !this.state.enabled()) return;
+    if (final && text.trim()) input.parts.push(text.trim());
+    if (input.released) this.#schedule(input);
+  }
+
+  taskChanged(task?: LocalTask): void {
+    if (task?.status === 'completed' || task?.status === 'failed') this.#completion.push(task);
+    if (!this.#input) void this.#announce();
+  }
+
+  async pause(): Promise<void> {
+    if (this.#input) this.#clear(this.#input);
+    this.#announced = undefined;
+    await this.voice.close();
+  }
+
+  #capture(input: Utterance, frame: Buffer): void {
+    if (this.#input !== input || input.released || !this.state.enabled()) return;
+    if (!input.spoken && audible(frame, 900)) {
+      input.spoken = true;
+      this.voice.interrupt();
+    }
+    this.voice.feed(frame);
+  }
+
+  #schedule(input: Utterance): void {
+    clearTimeout(input.finish);
+    input.finish = setTimeout(() => {
+      if (this.#input !== input) return;
+      const text = input.parts.join(' ');
+      this.#clear(input);
+      void this.#route(text, input.token).catch((error) => this.#error(error)).finally(() => this.#announce());
+    }, input.parts.length ? 750 : 5500);
+  }
+
+  #clear(input: Utterance): void {
+    this.#input = undefined;
+    clearTimeout(input.greeting);
+    clearTimeout(input.finish);
+    if (!input.released) {
+      input.stopCapture?.();
+      this.voice.hold(false);
+    }
+    this.state.microphone('Off');
+  }
+
+  async #route(text: string, token?: string): Promise<void> {
+    if (!text || !this.state.enabled()) return;
+    if (/^(?:what(?:['’]s| is) running|list (?:my )?tasks|task status)[?.!]*$/i.test(text)) {
+      const running = this.tasks.list().filter((task) => task.status === 'running' || task.status === 'waiting');
+      const remote = this.watches?.list().filter((task) => task.status === 'running' || task.status === 'waiting') ?? [];
+      const status = [
+        ...running.map((task) => ({ label: task.label, status: task.status })),
+        ...remote.map((task) => ({ label: task.source + ' ' + task.label, status: task.status })),
+      ];
+      return this.voice.speak(status.length ? status.map((task) =>
+        task.label + (task.status === 'waiting' ? ' is waiting for you.' : ' is running.'),
+      ).join(' ') : 'No tasks are running.');
+    }
+    const task = /^(?:please )?start (?:a )?task(?: to)?[,:]?\s+(.+)$/is.exec(text)?.[1];
+    if (task) {
+      this.tasks.start(task);
+      return this.voice.speak('I started the task.', () => !this.tasks.question);
+    }
+    if (token) {
+      if (!this.tasks.answer(token, text)) {
+        this.#announced = undefined;
+        await this.voice.speak('That answer did not match the question, or the question is no longer current.');
+      }
+      return;
+    }
+    if (this.tasks.question) {
+      this.#announced = undefined;
+      return;
+    }
+    await this.voice.speak('Say start a task, followed by what to do, or ask what is running.');
+  }
+
+  async #announce(): Promise<void> {
+    if (this.#reporting || this.#input || !this.state.enabled()) return;
+    const question = this.tasks.question;
+    const completion = this.#completion[0];
+    const notice = this.watches?.notice;
+    if (question?.token === this.#announced && !completion && !notice) return;
+    if (!question && !completion && !notice) return;
+    this.#reporting = true;
+    try {
+      if (question && question.token !== this.#announced) {
+        const choices = question.choices.length ? ' Choices are ' + question.choices.join(', ') + '.' : '';
+        await this.voice.speak('A local task needs your input. ' + question.text + choices, () => {
+          const current = !this.#input && this.state.enabled() && this.tasks.question?.token === question.token;
+          if (current) this.#announced = question.token;
+          return current;
+        });
+      } else if (completion) {
+        await this.voice.speak('Task ' + completion.label +
+          (completion.status === 'completed' ? ' finished.' : ' could not finish.'), () => {
+          if (this.#input || !this.state.enabled()) return false;
+          this.#completion.shift();
+          return true;
+        });
+      } else if (notice) {
+        await this.#announceWatch(notice);
+      }
+    } catch (error) {
+      if (question?.token === this.#announced) this.#announced = undefined;
+      this.#error(error);
+    } finally {
+      this.#reporting = false;
+    }
+  }
+
+  async #announceWatch(notice: WatchNotice): Promise<void> {
+    const action = {
+      question: ' needs your input. Open the platform to reply.',
+      review: ' has a review waiting in the platform.',
+      completed: ' finished.',
+      failed: ' could not finish.',
+    }[notice.kind];
+    let accepted = false;
+    await this.voice.speak(notice.source + ' ' + notice.label + action, () => {
+      accepted = !this.#input && this.state.enabled() && this.watches?.notice?.key === notice.key;
+      return accepted;
+    });
+    if (accepted) this.watches?.acknowledge(notice.key);
+  }
+
+  #canGreet(input: Utterance): boolean {
+    return this.#input === input && !input.released && !input.spoken && this.state.enabled();
+  }
+
+  #failed(input: Utterance, error: unknown): void {
+    if (this.#input === input) this.#clear(input);
+    this.#error(error);
+  }
+
+  #error(error: unknown): void {
+    this.state.failure(error instanceof Error ? error : new Error('Voice operation failed'));
+  }
+}

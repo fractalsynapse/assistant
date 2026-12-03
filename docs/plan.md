@@ -207,6 +207,11 @@ See [Phase 5 acceptance](checklist.md#phase-5-replies-and-combined-workflow).
 
 See [Phase 6 acceptance](checklist.md#phase-6-review-release-and-verify).
 
+Prepare `@fractalsynapse/agent@0.1.0` as the first shared npm candidate. The clean
+consumer must install it by that name, compile the strict TypeScript
+example, and run it through the public package exports. Verify the published
+version separately from the locally packed candidate.
+
 ## Decisions that can block an increment
 
 | Decision or dependency | When to resolve it |

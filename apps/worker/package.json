@@ -9,7 +9,7 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@assistant/agent": "0.0.0",
+    "@fractalsynapse/agent": "0.1.0",
     "cordis": "4.0.0-rc.14"
   }
 }

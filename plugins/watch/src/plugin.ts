@@ -1,0 +1,121 @@
+import type { Context } from 'cordis';
+import { randomUUID } from 'node:crypto';
+import { isRecord } from '../../codex/src/protocol.js';
+import { ArcNexusWatch } from './arcnexus.js';
+import type { WatchAdapter } from './contracts.js';
+import { WatchMonitor } from './monitor.js';
+import { PlatfolioWatch } from './platfolio.js';
+import { exactId, requiredText } from './remote-http.js';
+import { WatchStore, type WatchConnection } from './store.js';
+import { SecretServiceVault, type WatchVault } from './vault.js';
+
+interface WatchPluginOptions {
+  path: string;
+  vault?: WatchVault;
+  http?: typeof fetch;
+  cadenceMs?(): number;
+  failed?(error: unknown): void;
+}
+
+declare module 'cordis' {
+  interface Context { readonly desktopWatches: WatchService; }
+}
+
+export function watchPlugin(context: Context, options: WatchPluginOptions): void {
+  const store = new WatchStore(options.path);
+  try {
+    const service = new WatchService(store, options.vault ?? new SecretServiceVault(options.path), options);
+    context.effect(() => () => service.close());
+    context.provide('desktopWatches', service);
+  } catch (error) {
+    store.close();
+    throw error;
+  }
+}
+
+export class InvalidWatchSettings extends Error {}
+
+export class WatchService {
+  readonly #adapters = new Map<string, WatchAdapter>();
+  readonly #monitor: WatchMonitor;
+  readonly #listeners = new Set<() => void>();
+
+  constructor(
+    private readonly store: WatchStore,
+    private readonly vault: WatchVault,
+    private readonly options: WatchPluginOptions,
+  ) {
+    this.#monitor = new WatchMonitor(store, this.#adapters, {
+      ...options, changed: () => this.#listeners.forEach((listener) => listener()),
+    });
+    for (const connection of store.connections()) this.#adapters.set(connection.id, this.#makeAdapter(connection));
+  }
+
+  status() { return { connections: this.store.connections(), watches: this.list() }; }
+  list() { return this.#monitor.list(); }
+  get notice() { return this.#monitor.notice; }
+  acknowledge(key: string) { return this.#monitor.acknowledge(key); }
+  resume() { return this.#monitor.resume(); }
+  pause() { this.#monitor.pause(); }
+  close() { this.#monitor.close(); }
+
+  onChange(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => { this.#listeners.delete(listener); };
+  }
+
+  async connect(input: unknown): Promise<void> {
+    if (!isRecord(input) || (input.kind !== 'arcnexus' && input.kind !== 'platfolio') ||
+        !requiredText(input.origin) || !requiredText(input.scope) || typeof input.credential !== 'string' ||
+        !/^[\x21-\x7e]{1,4096}$/.test(input.credential)) {
+      throw new InvalidWatchSettings('Enter a service origin, scope and scoped bearer credential');
+    }
+    const connection: WatchConnection = { id: randomUUID(), kind: input.kind, origin: input.origin, scope: input.scope };
+    let adapter: WatchAdapter;
+    try {
+      adapter = this.#makeAdapter(connection);
+    } catch {
+      throw new InvalidWatchSettings('Enter an HTTPS origin and a valid service scope');
+    }
+    await this.vault.set(connection.id, input.credential);
+    try {
+      this.store.connect({ ...connection, scope: adapter.scope });
+      this.#adapters.set(connection.id, adapter);
+    } catch (error) {
+      await this.vault.clear(connection.id);
+      throw error;
+    }
+  }
+
+  async disconnect(input: unknown): Promise<void> {
+    const connection = this.#identity(input);
+    this.#adapters.delete(connection);
+    this.store.disconnect(connection);
+    await this.vault.clear(connection);
+  }
+
+  async watch(input: unknown): Promise<void> {
+    const connection = this.#identity(input);
+    const adapter = this.#adapters.get(connection)!;
+    let id: string;
+    try {
+      id = exactId(isRecord(input) && typeof input.task === 'string' ? input.task : '');
+    } catch {
+      throw new InvalidWatchSettings('Enter the exact task UUID');
+    }
+    this.#monitor.add({ connection, scope: adapter.scope, id });
+    await this.#monitor.reconcile();
+  }
+
+  #identity(input: unknown): string {
+    if (!isRecord(input) || typeof input.connection !== 'string' || !this.#adapters.has(input.connection)) {
+      throw new InvalidWatchSettings('Choose an existing service connection');
+    }
+    return input.connection;
+  }
+
+  #makeAdapter(connection: WatchConnection): WatchAdapter {
+    const Adapter = connection.kind === 'arcnexus' ? ArcNexusWatch : PlatfolioWatch;
+    return new Adapter(connection.origin, connection.scope, (signal) => this.vault.get(connection.id, signal), this.options.http);
+  }
+}

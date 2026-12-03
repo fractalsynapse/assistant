@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Context } from 'cordis';
-import { AppServer, CodexTurns } from '@assistant/agent/codex';
-import { codexPlugin } from '@assistant/agent/cordis';
+import { AppServer, CodexTurns } from '@fractalsynapse/agent/codex';
+import { codexPlugin } from '@fractalsynapse/agent/cordis';
 
 const fixture = fileURLToPath(new URL('./fixtures/app-server.mjs', import.meta.url));
 const clientInfo = { name: 'assistant_test', version: '0.0.0' };

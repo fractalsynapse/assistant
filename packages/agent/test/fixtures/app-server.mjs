@@ -8,6 +8,7 @@ let first;
 let question;
 let interruptions = 0;
 let threadCount = 0;
+let accountReported = false;
 const workerTurns = new Map();
 
 function send(message) {
@@ -45,6 +46,10 @@ for await (const line of lines) {
       reply(request, initialized);
       break;
     case 'account/read':
+      if (!accountReported) {
+        accountReported = true;
+        send({ method: 'account/updated', params: { authMode: 'chatgpt' } });
+      }
       reply(request, { account: { type: 'chatgpt' } });
       break;
     case 'account/login/start':
@@ -56,7 +61,7 @@ for await (const line of lines) {
       });
       break;
     case 'thread/start':
-      reply(request, { thread: { id: 'worker-' + ++threadCount } });
+      reply(request, { thread: { id: 'worker-' + ++threadCount }, model: 'fixture-model' });
       break;
     case 'thread/unsubscribe':
       reply(request, {});
@@ -87,6 +92,20 @@ for await (const line of lines) {
       });
       notice('older-turn', 'incorrect');
       notice(id, threadId);
+      if (input[0]?.text === 'ask for color') {
+        const nativeRequest = { threadId, id };
+        workerTurns.set(threadId, nativeRequest);
+        send({
+          id: 'color-' + threadId,
+          method: 'item/tool/requestUserInput',
+          params: {
+            threadId, turnId: id, itemId: 'color', isBlocking: true,
+            questions: [{ id: 'color', question: 'Which color?', options: [{ label: 'Blue' }, { label: 'Green' }] }],
+          },
+        });
+        reply(request, { turn: { id } });
+        break;
+      }
       if (input[0]?.text !== 'hold') {
         send({ method: 'turn/completed', params: { threadId, turn: { id, status: 'completed' } } });
       }
@@ -108,6 +127,18 @@ for await (const line of lines) {
       break;
     case undefined:
       if (request.id === 'server-request') reply(question, request.result ?? request.error);
+      if (typeof request.id === 'string' && request.id.startsWith('color-')) {
+        const threadId = request.id.slice('color-'.length);
+        const work = workerTurns.get(threadId);
+        const answer = request.result?.answers?.color?.answers?.[0];
+        send({
+          method: 'item/completed', params: { threadId, turnId: work.id, item: {
+            type: 'agentMessage', text: String(answer),
+          } },
+        });
+        send({ method: 'turn/completed', params: { threadId, turn: { id: work.id, status: 'completed' } } });
+        workerTurns.delete(threadId);
+      }
       if (typeof request.id === 'string' && request.id.startsWith('lookup-')) {
         const work = workerTurns.get(request.id.slice('lookup-'.length));
         const { threadId, id, input } = work;
@@ -121,7 +152,7 @@ for await (const line of lines) {
         };
         send({
           method: 'item/completed', params: { threadId, turnId: id, item: {
-            type: 'agentMessage', phase: 'final_answer', text: JSON.stringify(answer),
+            id: 'answer-' + threadId, type: 'agentMessage', phase: 'final_answer', text: JSON.stringify(answer),
           } },
         });
         send({ method: 'turn/completed', params: { threadId, turn: { id, status: 'completed' } } });

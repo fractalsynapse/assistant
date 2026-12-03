@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { Context } from 'cordis';
-import { AgentJournal, AgentRunner, CapabilityRegistry } from '@assistant/agent';
-import { runnerPlugin } from '@assistant/agent/cordis';
-import { SqliteJournalStorage } from '@assistant/agent/sqlite';
+import { AgentJournal, AgentRunner, CapabilityRegistry } from '@fractalsynapse/agent';
+import { runnerPlugin } from '@fractalsynapse/agent/cordis';
+import { SqliteJournalStorage } from '@fractalsynapse/agent/sqlite';
 
 const definition = {
   id: 'review',

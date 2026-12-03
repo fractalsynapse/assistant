@@ -334,9 +334,10 @@ as evidence closes them.
 | Acceptance and release evidence | [MVP acceptance checklist](checklist.md). |
 | Initial baseline and technical qualification | [Foundation evidence](foundation-evidence.md). |
 | Hosted worker configuration and operation | [Worker runbook](worker.md). |
+| Desktop operation and local voice verification | [Linux desktop](desktop.md). |
 | Repository and decision procedure | [Project instructions](../AGENTS.md), [configuration guide](project-configuration.md), and [scaffold maintenance policy](MAINTAINING.md). |
 | Verification and evidence | [Scaffold validation guide](validation.md) and [current scaffold validation results](validation-results.md). Record product acceptance near the gateway and shared contract designs as they are introduced. |
-| Package, profile, and compatibility reference | Add the package API and configuration schema references when the npm and image contracts land. Link each published version to its supported adapters and profiles. |
+| Package, profile, and compatibility reference | [Package API](../packages/agent/README.md), [downstream qualification](foundation-evidence.md#downstream-qualification-design), and [worker profiles](worker.md). Link each published version to its supported adapters and profiles. |
 | Deployment and desktop operation | Add the image deployment runbook and desktop installation, permissions, settings, and troubleshooting guides with their first releases. Link release evidence from those guides. |
 | Design decisions | Record decisions in the section or contract they change. Split a decision into its own indexed document if it needs rationale and evidence beyond that section. |
 
