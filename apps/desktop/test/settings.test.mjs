@@ -95,6 +95,32 @@ test('the settings account follows sign-in completion even when an older read is
   assert.equal(desktop.managed, true);
 });
 
+test('startup waits for the newest account read when its first snapshot is superseded', async (context) => {
+  const oldRead = Promise.withResolvers();
+  const currentRead = Promise.withResolvers();
+  let notify;
+  let reads = 0;
+  const desktop = new DesktopAccount({
+    signal: new AbortController().signal,
+    onNotification(listener) { notify = listener; return () => {}; },
+    async request(method) {
+      assert.equal(method, 'account/read');
+      return (++reads === 1 ? oldRead : currentRead).promise;
+    },
+  }, () => {});
+  context.after(() => desktop.close());
+  let finished = false;
+  const startup = desktop.refresh().then(() => { finished = true; });
+  notify({ method: 'account/updated', params: { authMode: 'chatgpt' } });
+  oldRead.resolve({ account: null });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(finished, false);
+  assert.equal(reads, 2);
+  currentRead.resolve({ account: { type: 'chatgpt' } });
+  await startup;
+  assert.equal(desktop.status, 'Signed in');
+});
+
 test('sign-out waits for credential cleanup and restores verified status after failure', async (context) => {
   const home = await mkdtemp(join(tmpdir(), 'assistant-logout-settings-'));
   context.after(() => rm(home, { force: true, recursive: true }));

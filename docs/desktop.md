@@ -448,6 +448,8 @@ When App Server announces a completed login or an account change, read the
 current account again. Keep a read started before that notification from
 restoring an older status in settings. Exercise the settings gateway with
 an older signed-out read still pending when managed sign-in completes.
+If a notification supersedes the startup read, wait for the newer result
+before reporting the account state through the desktop readiness check.
 
 Packaged desktop tasks use a model catalog derived from the pinned Codex
 release. The catalog selects GPT-6.2-Sol with direct tools so Codex can run
@@ -1044,8 +1046,13 @@ reads the account on the notification, shows Signed in, and keeps that state
 when the older read returns. The regression supplies controlled App Server
 notifications and responses.
 
+An intermediate build returned Checking on startup with an existing managed
+profile when an account update superseded its first read. A regression
+reproduced that ordering. Startup now waits for the newer account read. The
+staged build reported Signed in with an isolated copy of the existing profile.
+
 On December 3, 2026, the staged Linux executable
-`e588e8f2881e9983d77f0ce8b5be97bc5f807520ea55902688f11b08a1e62297`
+`7781e72d3ad283757e5afc6506ea9b09fd98d3510fd7c8edddf2a98b8dba6a27`
 launched as an unprivileged Debian 13 user with external networking
 disabled and a fresh profile. The packaged settings gateway rejected a
 cross-origin sign-in and received a browser authorization link from the
