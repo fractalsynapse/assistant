@@ -88,12 +88,16 @@ lost, recovery reuses the same operation ID and checks the inbox receipt.
 ## GitHub release and Platfolio handoff
 
 The worker-image workflow builds and verifies the image when a reviewed
-GitHub release with a tag such as `worker-v0.1.0` is published. It pushes
+GitHub release with a tag such as `worker-v0.1.1` is published. It pushes
 to `ghcr.io/fractalsynapse/assistant-worker`, pulls the registry digest, and
 verifies that image through Compose. The workflow reports an
 `image:tag@sha256:…` reference. GHCR credentials come from the repository's
 Actions token. The dedicated worker's Codex sign-in stays on its own volume.
 [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
+
+Use worker 0.1.1 or newer for managed ChatGPT. It includes the OS trust
+bundle that Codex needs to discover its workspace route.
+[Worker 0.1.1](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.1)
 
 Managed App Server sign-in is used here for local Compose operation.
 Platfolio must select a supported authentication integration when it
