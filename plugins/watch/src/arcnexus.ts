@@ -1,6 +1,7 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { isRecord } from '../../codex/src/protocol.js';
 import { useMcpClient } from '../../mcp/src/client.js';
+import { ServiceAccessDenied } from '../../mcp/src/http-access.js';
 import type { TimelinePoint, WatchAdapter, WatchRequest, WatchSnapshot } from './contracts.js';
 import { ArcNexusFeed, decodeCursor, verifiedCursor, type FeedHttp } from './arcnexus-feed.js';
 import { authorization, exactId, readSignal, requiredText, trustedOrigin, type Credential } from './remote-http.js';
@@ -115,7 +116,10 @@ export class ArcNexusWatch implements WatchAdapter {
     const signal = readSignal(cancellation);
     const call = async (client: Client, active: AbortSignal) => {
       const result = await client.callTool({ name: tool, arguments: args }, undefined, { signal: active });
-      if (result.isError) throw new Error('ArcNexus operation unavailable');
+      if (result.isError) {
+        const Failure = tool === 'read_workflow' ? ServiceAccessDenied : Error;
+        throw new Failure('ArcNexus operation unavailable');
+      }
       return result.structuredContent;
     };
     if (this.#operator) {

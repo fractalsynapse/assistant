@@ -350,11 +350,13 @@ connection stays inactive until cleanup can be retried.
 ### When a watched service denies access
 
 An authorization denial from the watch's authoritative endpoint makes
-that watch unavailable and invalidates its current question. A valid
-Platfolio reporter list that omits the exact report in the configured
-site also makes the watch unavailable. The notice leaves the reason
-with the platform's access policy. The Assistant
-says which watch needs attention and asks the user to check the service
+that watch unavailable and invalidates its current question.
+A successful ArcNexus MCP exchange can report that the exact receipt read
+failed. Treat that response as an unavailable watch and announce that
+the receipt could not be checked. A valid Platfolio reporter list that
+omits the exact report in the configured site also makes the watch
+unavailable. The notice leaves the reason with the platform's access
+policy. The Assistant names the watch and asks the user to check the service
 connection in settings. A repeated denial produces one notice for that
 watch, including across restart. An authorized read clears the condition,
 so a separate loss of access can be announced. Transient transport errors
@@ -379,6 +381,13 @@ new notice. Connector tests also verified that ArcNexus MCP classifies
 HTTP 401 and 403 as access denials and leaves HTTP 503 on the ordinary
 transport failure path.
 
+For the local ArcNexus check, keep operator MCP reachable and use a fixture
+identity that cannot read the previously watched receipt. Require one
+mic-off notice when `read_workflow` returns a tool error, and suppress the
+old question. A separate connection should continue to work. Restore the
+original scope and verify authoritative reads recover. An HTTP transport
+failure should stay on the retry path.
+
 For the local Platfolio reporter check, issue two sessions through the
 reference hub and spoke. Verify the author's session can read and watch
 the report. Advance the reference clock beyond its 30-minute reporter
@@ -388,6 +397,23 @@ author handoff and add the exact watch under the new connection. Verify the
 author's current question arrives and the outsider's older watch stays
 unavailable. An unexpected response shape should stay on the transport
 failure path.
+
+#### ArcNexus exact receipt refusal rehearsal
+
+On December 3, 2026, Linux candidate
+`63cda510307e8eb61f8526de93af6908199eb138dc4cd8d908b24b94ca543cd7`
+used the local ArcNexus Web, API, and operator MCP at reference `ca3070f`
+with PostgreSQL 18.7, managed Codex, and simulated audio. The original
+fixture principal could read the waiting receipt and Assistant spoke the
+exact question. Changing the effective principal in the fixture kept MCP
+reachable over HTTP 200, but `read_workflow` returned a tool error for the
+same receipt. The desktop closed that receipt feed and announced the
+unavailable watch with capture off.
+
+Restart reconciled the same unavailable receipt and kept the acknowledged
+notice silent. Restoring the original principal recovered the same waiting
+receipt and cleared the saved denial. A later refusal produced a new
+mic-off notice. This run used fixture identities and no deployed project.
 
 #### Platfolio reporter expiry and scoped access rehearsal
 
