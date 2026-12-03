@@ -481,6 +481,17 @@ with the microphone gate closed. The test left the physical audio devices
 closed and used simulated partner endpoints. Live identities and protocols
 remain unqualified.
 
+The startup capture candidate
+`a203a5809139f85901be3ed734076b9c21ff068f318ea46400d4460e65f12bd8`
+repeated this scenario. An initial run reached both restored watches
+but failed a combined operation-count assertion. The fixture replayed
+press markers on restart and the assertion recorded no individual
+counts. On the rerun, the fixture consumed each press marker once and
+the MCP service instructions requested a single read. The rerun
+confirmed one ArcNexus reply, one guarded Platfolio reply, one
+authenticated MCP read, and the exact review URL. Both watches recovered
+their IDs and statuses with the microphone gate closed.
+
 ### Packaged polling and terminal watches
 
 The same reproducible executable reported the five-minute default on
