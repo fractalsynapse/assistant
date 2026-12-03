@@ -79,6 +79,24 @@ test('ArcNexus distinguishes an MCP authorization denial from a transport failur
   }
 });
 
+test('ArcNexus treats a tool-level receipt refusal as watch access loss', async () => {
+  const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'fixture', {
+    async fetch(_url, init) {
+      if (init.method === 'POST') {
+        const request = JSON.parse(init.body);
+        if (request.method === 'tools/call') return Response.json({
+          jsonrpc: '2.0', id: request.id, result: {
+            isError: true, content: [{ type: 'text', text: 'Requested project data is unavailable.' }],
+          },
+        });
+      }
+      return mcpFixture(init, () => assert.fail('Unexpected tool call'));
+    },
+  });
+  await assert.rejects(connector.read(id, signal), { name: 'ServiceAccessDenied' });
+  await assert.rejects(connector.answer(id, 'gate', 'west', signal), { name: 'Error' });
+});
+
 test('ArcNexus receipt feed validates scope and exact receipt hints', async () => {
   let hints = 0;
   const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'test-operator', {
