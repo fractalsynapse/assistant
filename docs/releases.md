@@ -100,7 +100,6 @@ qualified simulated token cleanup. The
 [audio candidate](desktop.md#playback-and-interruption-acceptance) qualified
 generated-speech interruption. The startup capture candidate passed the
 [packaged combined simulation](desktop.md#packaged-combined-simulation)
-with managed Codex, generated speech, and loopback services. Physical
-playback stopped mid-sentence while capture continued. Command dispatch
-during physical interruption, live ArcNexus and Platfolio checks, and
-GitHub publication remain pending.
+with managed Codex, generated speech, and loopback services. The current
+candidate completed a [spoken command during physical playback interruption](desktop.md#physical-command-after-interruption).
+Live ArcNexus and Platfolio checks and GitHub publication remain pending.
