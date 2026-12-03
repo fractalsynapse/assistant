@@ -170,12 +170,16 @@ test('ArcNexus revalidates the exact native review before opening a scoped brows
     },
   });
   const review = (await connector.read(id, signal)).request;
-  assert.equal(await connector.reviewLink(id, review, signal), 'https://app.arc.example/architect/?project=blue&receipt=' + id);
+  assert.deepEqual(await connector.resolveReview(id, review, signal), {
+    url: 'https://app.arc.example/architect/?project=blue&receipt=' + id,
+  });
   assert.deepEqual(tools.at(-1), { name: 'read_architecture_proposal', arguments: { execution: 'execution-1', proposal: 'proposal-2' } });
   proposal = { ...proposal, baseline: 'changed' };
-  await assert.rejects(connector.reviewLink(id, review, signal), /baseline/);
+  await assert.rejects(connector.resolveReview(id, review, signal), /baseline/);
   gate.id = 'replacement';
-  await assert.rejects(connector.reviewLink(id, review, signal), /no longer current/);
+  const stale = await connector.resolveReview(id, review, signal);
+  assert.equal(stale.url, undefined);
+  assert.equal(stale.snapshot.request.id, 'replacement');
 });
 
 test('Platfolio reads only the reporter conversation on the configured site', async () => {

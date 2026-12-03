@@ -114,8 +114,16 @@ export class WatchMonitor {
     if (!target || !session || !this.store.acknowledged(token)) return;
     const { adapter, watch, request } = target;
     const signal = this.#connectionSignal(watch.identity.connection, session.signal);
-    const url = await adapter.reviewLink!(watch.identity.id, request, signal);
-    if (!signal.aborted && this.#reviewTarget(token)?.adapter === adapter) return url;
+    const stillCurrent = () => !signal.aborted && this.#reviewTarget(token)?.adapter === adapter;
+    try {
+      const result = await adapter.resolveReview!(watch.identity.id, request, signal);
+      if (!stillCurrent()) return;
+      if ('url' in result) return result.url;
+      this.#observe(watch, result.snapshot);
+    } catch (error) {
+      if (!(error instanceof ServiceAccessDenied)) throw error;
+      if (stillCurrent()) this.#readFailed(watch, adapter, signal, error);
+    }
   }
 
   async answer(token: string, text: string): Promise<WatchReplyResult> {
@@ -308,7 +316,7 @@ export class WatchMonitor {
     const review = kind === 'review' && snapshot.request.review ? reviewToken(key, snapshot.request) : undefined;
     const notice = { key: reply ?? review ?? JSON.stringify([key, kind, id]), source: adapter.source, label: snapshot.label, kind, text };
     if (reply && adapter.answer && snapshot.request.canAnswer !== false) return { ...notice, replyToken: reply };
-    if (review && adapter.reviewLink) return { ...notice, reviewToken: review };
+    if (review && adapter.resolveReview) return { ...notice, reviewToken: review };
     return notice;
   }
 
@@ -332,7 +340,7 @@ export class WatchMonitor {
       const adapter = this.#adapter(watch.identity);
       const current = this.#current.get(watch.key);
       const request = current?.request;
-      if (!watch.terminal && adapter?.reviewLink && current?.state === 'waiting' &&
+      if (!watch.terminal && adapter?.resolveReview && current?.state === 'waiting' &&
           request?.kind === 'review' && request.review && reviewToken(watch.key, request) === token) {
         return { token, watch, request, adapter };
       }

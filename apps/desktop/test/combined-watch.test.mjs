@@ -23,6 +23,7 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   const arcGate = { id: 'operator-question', question: 'Which region?' };
   let arc = { id: receipt, request: { command: 'task_run' }, state: 'waiting', gate: arcGate };
   let sibling;
+  let siblingDenied = false;
   let plat = { id: report, site, status: 'received', history: [] };
   let droppedRead = false;
   let reportReads = 0;
@@ -55,6 +56,7 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
           return send({ content: [], structuredContent: { canSubmit: true, receipt: arc } });
         }
         if (req.params.name === 'read_workflow' && req.params.arguments.id === siblingReceipt) {
+          if (siblingDenied) return send({ content: [], isError: true });
           return send({ content: [], structuredContent: sibling });
         }
         assert.equal(req.params.arguments.id, receipt);
@@ -188,7 +190,6 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   const beforeRevision = spoken.length;
   controller.press();
   arc = { ...arc, gate: { ...arc.gate, review: { ...arc.gate.review, revision: 'revision-2' } } };
-  await watch.resume();
   controller.transcript('open the review', 'final');
   controller.release();
   await delay(820);
@@ -224,11 +225,23 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
     assert.deepEqual(restored.desktopWatches.list().map(({ identity }) => identity.id), [receipt, report, siblingReceipt]);
     assert.equal(restored.desktopWatches.review.token, secondToken);
     assert.equal(await restored.desktopWatches.reviewLink(secondToken), siblingLink);
-    sibling = { ...sibling, state: 'finished', outcome: { kind: 'completed' } };
-    await restored.desktopWatches.resume();
-    assert.equal(restored.desktopWatches.review, undefined);
+    siblingDenied = true;
     assert.equal(await restored.desktopWatches.reviewLink(secondToken), undefined);
+    assert.equal(restored.desktopWatches.review, undefined);
+    assert.equal(restored.desktopWatches.notice.kind, 'access-denied');
+    assert.equal(restored.desktopWatches.list().at(-1).status, 'unavailable');
     assert.equal(restored.desktopWatches.list()[0].status, 'waiting');
+    const denial = restored.desktopWatches.notice.key;
+    assert.equal(restored.desktopWatches.acknowledge(denial), true);
+    siblingDenied = false;
+    await restored.desktopWatches.resume();
+    assert.equal(restored.desktopWatches.review.token, secondToken);
+
+    sibling = { ...sibling, state: 'finished', outcome: { kind: 'completed' } };
+    assert.equal(await restored.desktopWatches.reviewLink(secondToken), undefined);
+    assert.equal(restored.desktopWatches.review, undefined);
+    assert.equal(restored.desktopWatches.notice.kind, 'completed');
+    assert.deepEqual(restored.desktopWatches.list().map(({ status }) => status), ['waiting', 'completed', 'completed']);
     assert.deepEqual(writes, ['arc', 'plat']);
     assert.equal(reportReads, verifiedReportReads);
   } finally {

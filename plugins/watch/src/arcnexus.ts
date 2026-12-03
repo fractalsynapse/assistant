@@ -24,7 +24,7 @@ export class ArcNexusWatch implements WatchAdapter {
   readonly source = 'ArcNexus';
   readonly follow?: NonNullable<WatchAdapter['follow']>;
   readonly timeline?: NonNullable<WatchAdapter['timeline']>;
-  readonly reviewLink?: NonNullable<WatchAdapter['reviewLink']>;
+  readonly resolveReview?: NonNullable<WatchAdapter['resolveReview']>;
   readonly #endpoint: URL;
   readonly #http: typeof fetch;
   readonly #operator: OperatorAccess | undefined;
@@ -46,7 +46,7 @@ export class ArcNexusWatch implements WatchAdapter {
     const webOrigin = gateway ? origin : options.webOrigin;
     if (webOrigin) {
       const browser = trustedOrigin(webOrigin);
-      this.reviewLink = (id, request, signal) => this.#review(browser, id, request, signal);
+      this.resolveReview = (id, request, signal) => this.#review(browser, id, request, signal);
     }
   }
 
@@ -72,14 +72,15 @@ export class ArcNexusWatch implements WatchAdapter {
     return snapshot(id, result);
   }
 
-  async #review(browser: URL, id: string, expected: WatchRequest, signal: AbortSignal): Promise<string> {
+  async #review(browser: URL, id: string, expected: WatchRequest, signal: AbortSignal) {
     const receipt = await this.#call('read_workflow', { id: exactId(id) }, signal);
-    const { request } = snapshot(id, receipt);
+    const state = snapshot(id, receipt);
+    const { request } = state;
     const review = request?.review;
     const before = expected.review;
     if (!isRecord(receipt) || !review || !before || request?.id !== expected.id ||
         review.kind !== before.kind || review.id !== before.id || review.baseline !== before.baseline) {
-      throw new Error('ArcNexus review is no longer current');
+      return { snapshot: state };
     }
     if (review.kind === 'architecture') {
       if (!requiredText(receipt.execution)) throw new Error('ArcNexus review execution unavailable');
@@ -90,7 +91,7 @@ export class ArcNexusWatch implements WatchAdapter {
     }
     const link = new URL(review.kind === 'architecture' ? '/architect/' : '/plan/', browser);
     link.search = new URLSearchParams({ project: this.scope, receipt: id }).toString();
-    return link.href;
+    return { url: link.href };
   }
 
   async #timeline(feed: ArcNexusFeed, execution: string, cursor: string | undefined,
