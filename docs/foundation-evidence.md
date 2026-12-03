@@ -327,3 +327,23 @@ remained offline and used a scripted App Server. The image is the worker
 release and Platfolio owns future deployment.
 [GitHub release](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.0),
 [Passing release run](https://github.com/fractalsynapse/assistant/actions/runs/47123435381)
+
+### Worker 0.1.1 release
+
+A local managed-account run of 0.1.0 failed at workspace routing. The slim
+image lacked `/etc/ssl/certs/ca-certificates.crt`. The same binary recognized
+the test ChatGPT profile when a trust bundle was supplied in a disposable
+container. The Compose check now verifies the OS trust bundle and initializes
+the embedded App Server before exercising its two scripted profiles.
+
+GitHub merged the fix as `3da2ead330d80362473d2afe2c85005628fe7eb0` and
+published `worker-v0.1.1` with digest
+`sha256:e69207c111be7885ec044c8e9203b92cf3b6f7560be845bfd73f839a84db1d56`.
+The release job pulled and tested that digest. An independent local pull
+also processed a real Codex batch with an authorized managed sign-in through
+the authored Compose gateway. After stopping and starting the worker, the
+scope retained one committed receipt with the expected result. The two
+simultaneous profiles used fixture identities. Platfolio remains responsible
+for any future hosted deployment.
+[GitHub release](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.1) ·
+[Passing release run](https://github.com/fractalsynapse/assistant/actions/runs/47140109162)
