@@ -26,6 +26,8 @@ export class DesktopAccount {
     this.#stop = server.onNotification(({ method, params }) => {
       if (!this.#signingOut && (method === 'account/updated' || method === 'account/login/completed')) {
         if (method === 'account/login/completed' && isRecord(params) && params.success === false) this.#loginUrl = undefined;
+        // The notification can supersede an account snapshot still in flight.
+        this.#reading = undefined;
         void this.refresh().catch(() => {});
       }
     });
@@ -45,18 +47,19 @@ export class DesktopAccount {
   refresh(): Promise<void> {
     if (this.#reading) return this.#reading;
     const revision = ++this.#revision;
-    const reading = this.server.request('account/read', { refreshToken: false }, AbortSignal.timeout(6000))
+    const reading: Promise<void> = this.server.request('account/read', { refreshToken: false }, AbortSignal.timeout(6000))
       .then((value) => {
+        if (revision !== this.#revision) return followLatest();
         const managed = isRecord(value) && isRecord(value.account) && value.account.type === 'chatgpt';
-        if (revision === this.#revision) {
-          if (managed) this.#loginUrl = undefined;
-          this.#update(managed ? 'Signed in' : this.#loginUrl ? 'Finish sign-in in your browser' : 'Signed out', managed);
-        }
+        if (managed) this.#loginUrl = undefined;
+        this.#update(managed ? 'Signed in' : this.#loginUrl ? 'Finish sign-in in your browser' : 'Signed out', managed);
       }, (error: unknown) => {
-        if (revision === this.#revision) this.#update('Unavailable', false);
+        if (revision !== this.#revision) return followLatest();
+        this.#update('Unavailable', false);
         throw error;
       });
     this.#reading = reading;
+    const followLatest = (): Promise<void> | undefined => this.#reading === reading ? undefined : this.#reading;
     const clear = () => { if (this.#reading === reading) this.#reading = undefined; };
     void reading.then(clear, clear);
     return reading;
