@@ -124,6 +124,13 @@ export class WatchStore {
     this.#database.prepare('INSERT OR IGNORE INTO desktop_watch_acknowledgments (key) VALUES (?)').run(key);
   }
 
+  latestAcknowledgment(prefix: string): string | undefined {
+    const row = this.#database.prepare(
+      'SELECT key FROM desktop_watch_acknowledgments WHERE key GLOB ? ORDER BY rowid DESC LIMIT 1',
+    ).get(prefix + '*');
+    if (typeof row?.key === 'string') return row.key;
+  }
+
   replied(watch: string, gate: string): boolean {
     return Boolean(this.#database.prepare('SELECT 1 FROM desktop_watch_replies WHERE watch = ? AND gate = ?').get(watch, gate));
   }

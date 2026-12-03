@@ -518,6 +518,13 @@ after the first notice has been acknowledged. Announce the replacement with
 capture closed, reject the old review token, and open only the current link
 on a new explicit request. Restart should suppress the acknowledged revision.
 
+Keep two exact reviews waiting at the same time. Both should be announced
+with capture closed even while the first remains open in ArcNexus. A hold
+for “open the review” captures the most recently acknowledged review
+announcement. Restart preserves that selection without repeating the
+announcement. If the selected review ends, asking to open it leaves the
+browser closed. The earlier review remains available in the platform.
+
 #### Replacement review and native browser rehearsal
 
 On December 3, 2026, the desktop settings and voice gateway regression
@@ -548,6 +555,24 @@ receipts, returning the sibling from the current-command feed, following
 the linked receipt and execution timeline, and publishing a higher receipt
 version with the replacement proposal. Live authentication and handoff
 qualification remain open.
+
+#### Independent review announcements
+
+On December 3, 2026, the combined gateway regression reproduced an
+acknowledged review hiding a second review on another receipt. The fixed
+gateway announced the second while the first remained waiting, preserved
+the last announced selection after restart, and revalidated the captured
+receipt before opening it. When that receipt completed, the handoff left
+the browser closed while the earlier receipt stayed waiting.
+
+The staged Linux executable
+`5b35c720a75e24ee50397acea1c7bb8f8b4cf19bab73134561e0137d50b8c622`
+used managed Codex, simulated audio, and a loopback operator endpoint.
+It delivered both notices with the microphone closed. It restored both
+waiting receipts without repeating either notice. After restart a spoken
+“open the review” opened only the URL for the later announcement through
+the browser launcher. The fixture exercised no review decisions. Live
+handoff qualification remains open.
 
 ### Execution timeline replay
 

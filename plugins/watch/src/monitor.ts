@@ -6,6 +6,8 @@ import type {
 import type { StoredWatch, WatchStore } from './store.js';
 import { WatchSubscription } from './subscription.js';
 
+const reviewTokenPrefix = 'review:';
+
 interface WatchOptions {
   cadenceMs?: number | (() => number);
   reconnectMs?: number;
@@ -87,10 +89,9 @@ export class WatchMonitor {
   get notice(): WatchNotice | undefined {
     if (!this.#session) return;
     const selected = this.reply?.token;
-    const review = this.review?.token;
     for (const watch of this.store.list()) {
       const notice = this.#notice(watch);
-      if (notice && (!notice.replyToken || notice.replyToken === selected) && (!notice.reviewToken || notice.reviewToken === review) &&
+      if (notice && (!notice.replyToken || notice.replyToken === selected) &&
           !this.store.acknowledged(notice.key)) return notice;
     }
   }
@@ -101,18 +102,20 @@ export class WatchMonitor {
   }
 
   get review(): { token: string; source: string } | undefined {
-    const target = this.#reviewTarget();
+    if (!this.#session) return;
+    const token = this.store.latestAcknowledgment(reviewTokenPrefix);
+    const target = token && this.#reviewTarget(token);
     if (target) return { token: target.token, source: target.adapter.source };
   }
 
   async reviewLink(token: string): Promise<string | undefined> {
-    const target = this.#reviewTarget();
+    const target = this.#reviewTarget(token);
     const session = this.#session;
-    if (!target || target.token !== token || !session) return;
+    if (!target || !session || !this.store.acknowledged(token)) return;
     const { adapter, watch, request } = target;
     const signal = this.#connectionSignal(watch.identity.connection, session.signal);
     const url = await adapter.reviewLink!(watch.identity.id, request, signal);
-    if (!signal.aborted && this.#adapter(watch.identity) === adapter && this.review?.token === token) return url;
+    if (!signal.aborted && this.#reviewTarget(token)?.adapter === adapter) return url;
   }
 
   async answer(token: string, text: string): Promise<WatchReplyResult> {
@@ -323,13 +326,15 @@ export class WatchMonitor {
     }
   }
 
-  #reviewTarget(): InputTarget | undefined {
+  #reviewTarget(token: string): InputTarget | undefined {
     if (!this.#session) return;
     for (const watch of this.store.list()) {
       const adapter = this.#adapter(watch.identity);
-      const request = this.#current.get(watch.key)?.request;
-      if (!watch.terminal && adapter?.reviewLink && request?.review) {
-        return { token: reviewToken(watch.key, request), watch, request, adapter };
+      const current = this.#current.get(watch.key);
+      const request = current?.request;
+      if (!watch.terminal && adapter?.reviewLink && current?.state === 'waiting' &&
+          request?.kind === 'review' && request.review && reviewToken(watch.key, request) === token) {
+        return { token, watch, request, adapter };
       }
     }
   }
@@ -430,5 +435,5 @@ function replyToken(watch: string, request: WatchRequest): string {
 }
 
 function reviewToken(watch: string, request: WatchRequest): string {
-  return 'review:' + JSON.stringify([watch, request.id, request.review?.kind, request.review?.id, request.review?.baseline]);
+  return reviewTokenPrefix + JSON.stringify([watch, request.id, request.review?.kind, request.review?.id, request.review?.baseline]);
 }
