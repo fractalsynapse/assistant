@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { InvalidWatchSettings, type WatchService } from '../../watch/src/plugin.js';
+import { InvalidMcpSettings, type McpService } from '../../mcp/src/plugin.js';
 import { InvalidDesktopSettings, type DesktopSettings, type SettingsStore } from './settings.js';
 import { page, script } from './settings-page.js';
 
@@ -11,6 +12,7 @@ interface SettingsActions {
   signIn(): Promise<void>;
   signOut(): Promise<void>;
   remote?: Pick<WatchService, 'status' | 'connect' | 'disconnect' | 'watch'>;
+  mcp?: Pick<McpService, 'list' | 'add' | 'remove'>;
 }
 
 export async function serveSettings(store: SettingsStore, actions: SettingsActions) {
@@ -21,7 +23,9 @@ export async function serveSettings(store: SettingsStore, actions: SettingsActio
   const server = createServer((request, response) => {
     void route(request, response).catch((error: unknown) => {
       if (response.headersSent) response.destroy();
-      else if (error instanceof InvalidWatchSettings) json(response, 400, { error: error.message });
+      else if (error instanceof InvalidWatchSettings || error instanceof InvalidMcpSettings) {
+        json(response, 400, { error: error.message });
+      }
       else if (error instanceof InvalidDesktopSettings || error instanceof SyntaxError) {
         json(response, 400, { error: 'Invalid settings' });
       } else json(response, 503, { error: 'The local assistant could not complete that action' });
@@ -65,7 +69,11 @@ export async function serveSettings(store: SettingsStore, actions: SettingsActio
     }
     if (request.method === 'POST' && request.url === '/api/sign-in') await actions.signIn();
     else if (request.method === 'POST' && request.url === '/api/sign-out') await actions.signOut();
-    else if (request.method === 'POST' && request.url === '/api/connections' && actions.remote) {
+    else if (request.method === 'POST' && request.url === '/api/mcp-services' && actions.mcp) {
+      await actions.mcp.add(JSON.parse(await readBody(request)));
+    } else if (request.method === 'POST' && request.url === '/api/mcp-services/remove' && actions.mcp) {
+      await actions.mcp.remove(JSON.parse(await readBody(request)));
+    } else if (request.method === 'POST' && request.url === '/api/connections' && actions.remote) {
       await actions.remote.connect(JSON.parse(await readBody(request)));
     } else if (request.method === 'POST' && request.url === '/api/disconnect' && actions.remote) {
       await actions.remote.disconnect(JSON.parse(await readBody(request)));
@@ -77,7 +85,7 @@ export async function serveSettings(store: SettingsStore, actions: SettingsActio
   }
 
   function state() {
-    return { settings: store.current, status: actions.status(), remote: actions.remote?.status() };
+    return { settings: store.current, status: actions.status(), mcp: actions.mcp?.list(), remote: actions.remote?.status() };
   }
 }
 

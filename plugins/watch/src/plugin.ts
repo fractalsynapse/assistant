@@ -7,11 +7,11 @@ import { WatchMonitor } from './monitor.js';
 import { PlatfolioWatch } from './platfolio.js';
 import { exactId, requiredText } from './remote-http.js';
 import { WatchStore, type WatchConnection } from './store.js';
-import { SecretServiceVault, type WatchVault } from './vault.js';
+import { SecretServiceVault, type CredentialVault } from '../../mcp/src/vault.js';
 
 interface WatchPluginOptions {
   path: string;
-  vault?: WatchVault;
+  vault?: CredentialVault;
   http?: typeof fetch;
   cadenceMs?(): number;
   failed?(error: unknown): void;
@@ -42,7 +42,7 @@ export class WatchService {
 
   constructor(
     private readonly store: WatchStore,
-    private readonly vault: WatchVault,
+    private readonly vault: CredentialVault,
     private readonly options: WatchPluginOptions,
   ) {
     this.#monitor = new WatchMonitor(store, this.#adapters, {

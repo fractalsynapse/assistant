@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import type { Context } from 'cordis';
 import type { AppServerOptions } from '@fractalsynapse/agent/codex';
 import { openScopedAppServer } from '@fractalsynapse/agent/cordis';
+import type {} from '../../mcp/src/plugin.js';
 import { DesktopAccount, openBrowser } from './account.js';
 import { PipeWireAudio } from './audio.js';
 import { RealtimeVoice } from './realtime-voice.js';
@@ -36,7 +37,7 @@ declare module 'cordis' {
   }
 }
 
-export const desktopPlugin = { inject: ['desktopWatches'], apply: startDesktop };
+export const desktopPlugin = { inject: ['desktopWatches', 'desktopMcp'], apply: startDesktop };
 
 async function startDesktop(context: Context, options: DesktopOptions): Promise<void> {
   let tasks: LocalTasks | undefined;
@@ -55,7 +56,7 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
   context.effect(() => watches.onChange(() => controller?.taskChanged()));
   const store = new LocalTaskStore(join(options.stateDirectory, 'tasks.sqlite'));
   context.effect(() => () => store.close());
-  const local = new LocalTasks(server, store, options.workspace, (task) => controller?.taskChanged(task));
+  const local = new LocalTasks(server, store, options.workspace, (task) => controller?.taskChanged(task), context.desktopMcp);
   tasks = local;
   context.effect(() => async () => {
     await Promise.allSettled([local.close(), server.close()]);
@@ -111,6 +112,7 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
     signIn: () => account.signIn(),
     async signOut() { await voiceControl.pause(); await account.signOut(); },
     remote: watches,
+    mcp: context.desktopMcp,
   });
   context.effect(() => () => page.close());
   await account.refresh().catch(report);

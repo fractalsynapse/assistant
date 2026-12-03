@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Context } from 'cordis';
+import { watchPlugin } from '../dist/plugins/watch/src/plugin.js';
+import { SettingsStore } from '../dist/plugins/desktop/src/settings.js';
+import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
+import { VoiceController } from '../dist/plugins/desktop/src/voice-controller.js';
+
+const receipt = '719893e0-90f6-4d69-af00-04281832eba9';
+const report = '719893e0-90f6-4d69-af00-04281832eba8';
+const question = '719893e0-90f6-4d69-af00-04281832eba7';
+const site = 'https://spoke.example';
+
+test('simulated ArcNexus and Platfolio work progress independently through the settings and voice gateways', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-combined-watches-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const secrets = new Map();
+  const arcGate = { id: 'operator-question', question: 'Which region?' };
+  let arc = { id: receipt, request: { command: 'task_run' }, state: 'waiting', gate: arcGate };
+  let plat = { id: report, site, status: 'received', history: [] };
+  const writes = [];
+  const path = join(dir, 'watches.sqlite');
+  const fixture = {
+    path,
+    vault: {
+      async get(key) { return secrets.get(key); },
+      async set(key, value) { secrets.set(key, value); },
+      async clear(key) { secrets.delete(key); },
+    },
+    async http(input, options) {
+      const url = new URL(input instanceof Request ? input.url : input);
+      const credential = new Headers(options.headers).get('authorization');
+      if (url.host === 'operator.example') {
+        assert.equal(url.pathname, '/projects/demo/mcp');
+        assert.equal(credential, 'Bearer operator-fixture');
+        if (options.method === 'GET') return new Response(null, { status: 405 });
+        const req = JSON.parse(options.body);
+        const send = (result) => Response.json({ jsonrpc: '2.0', id: req.id, result });
+        if (req.method === 'initialize') return send({
+          protocolVersion: req.params.protocolVersion, capabilities: { tools: {} },
+          serverInfo: { name: 'operator-fixture', version: '1' },
+        });
+        if (req.method === 'notifications/initialized') return new Response(null, { status: 202 });
+        assert.equal(req.method, 'tools/call');
+        assert.equal(req.params.arguments.id, receipt);
+        if (req.params.name === 'answer_workflow') {
+          assert.deepEqual(req.params.arguments, { id: receipt, gate: arcGate.id, answer: 'west' });
+          writes.push('arc');
+          arc = { ...arc, state: 'queued' };
+        } else assert.equal(req.params.name, 'read_workflow');
+        return send({ content: [], structuredContent: arc });
+      }
+      assert.equal(url.host, 'support.example');
+      assert.equal(credential, 'Bearer reporter-fixture');
+      if (options.method === 'GET') {
+        assert.equal(url.pathname, '/api/v1/support/reports');
+        return Response.json([plat], { headers: { 'x-platfolio-support-reply-guard': 'question-id-v1' } });
+      }
+      assert.equal(url.pathname, '/api/v1/support/reports/' + report + '/reply');
+      const body = JSON.parse(options.body);
+      assert.equal(body.expectedQuestionId, question);
+      assert.equal(body.message, 'green');
+      assert.match(body.id, /^[\da-f-]{36}$/);
+      writes.push('plat');
+      plat = { ...plat, status: 'under-review', history: [...plat.history, {
+        id: body.id, by: 'submitter', status: 'under-review', message: body.message,
+      }] };
+      throw new Error('Fixture dropped the response after committing');
+    },
+  };
+  const root = new Context();
+  await root.use(watchPlugin, fixture);
+  const watch = root.desktopWatches;
+  t.after(() => root.fiber.dispose());
+  const settings = await SettingsStore.open(join(dir, 'settings.json'));
+  const page = await serveSettings(settings, {
+    status: () => ({ account: 'signed-in', microphone: 'Off', voice: 'Idle' }),
+    change() {}, signIn: async () => {}, signOut: async () => {}, remote: watch,
+  });
+  t.after(() => page.close());
+  const url = new URL(page.url);
+  const post = async (route, body) => {
+    const response = await fetch(url.origin + route, {
+      method: 'POST', headers: { authorization: 'Bearer ' + url.hash.slice(1), origin: url.origin,
+        'content-type': 'application/json' }, body: JSON.stringify(body),
+    });
+    assert.equal(response.status, 200);
+    return (await response.json()).remote;
+  };
+  const { connections: [operator] } = await post('/api/connections', {
+    kind: 'arcnexus', origin: 'https://operator.example', scope: 'demo',
+    webOrigin: 'https://app.example', credential: 'operator-fixture',
+  });
+  const { connections: [, reporter] } = await post('/api/connections', {
+    kind: 'platfolio', origin: 'https://support.example', scope: site, credential: 'reporter-fixture',
+  });
+  await post('/api/watches', { connection: operator.id, task: receipt });
+  await post('/api/watches', { connection: reporter.id, task: report });
+
+  let microphone = 'Off';
+  const spoken = [];
+  const localWork = [];
+  const opened = [];
+  const controller = new VoiceController({ list: () => [], start: (text) => localWork.push(text) }, {
+    prepare: async () => {}, hold() {}, interrupt() {}, close: async () => {},
+    async speak(text, offered = () => true) {
+      if (offered()) {
+        assert.equal(microphone, 'Off');
+        spoken.push(text);
+      }
+    },
+  }, { capture: () => () => {} }, {
+    enabled: () => true, microphone: (value) => { microphone = value; },
+    failure: (error) => { throw error; }, openReview: async (link) => { opened.push(link); },
+  }, watch);
+  t.after(watch.onChange(() => controller.taskChanged()));
+  const talk = async (text) => {
+    controller.press();
+    controller.transcript(text, 'final');
+    controller.release();
+    await delay(820);
+  };
+  await watch.resume();
+  await delay(0);
+  assert.match(spoken.at(-1), /ArcNexus.*Which region/);
+  await talk('start a task to say ready');
+  assert.deepEqual(localWork, ['say ready']);
+  assert.equal(watch.reply.source, 'ArcNexus');
+  await talk('answer west');
+  assert.deepEqual(writes, ['arc']);
+  assert.match(spoken.at(-1), /ArcNexus queued your reply/);
+
+  plat = { ...plat, status: 'needs-clarification', history: [
+    { id: question, by: 'maintainer', status: 'needs-clarification', message: 'Which color?' },
+  ] };
+  await watch.resume();
+  await delay(0);
+  assert.match(spoken.at(-1), /Platfolio.*Which color/);
+  await talk('answer green');
+  assert.deepEqual(writes, ['arc', 'plat']);
+  assert.match(spoken.at(-1), /Platfolio queued your reply/);
+  assert.deepEqual(watch.list().map(({ status }) => status), ['running', 'running']);
+
+  arc = { ...arc, state: 'waiting', gate: { id: 'review', question: 'Review the objective',
+    review: { kind: 'objective', id: 'objective', revision: 'revision-1', drafts: [] } } };
+  await watch.resume();
+  await talk('open the review');
+  assert.deepEqual(opened, ['https://app.example/plan/?project=demo&receipt=' + receipt]);
+  assert.deepEqual(writes, ['arc', 'plat']);
+
+  await root.fiber.dispose();
+  const restored = new Context();
+  await restored.use(watchPlugin, fixture);
+  try {
+    await restored.desktopWatches.resume();
+    assert.deepEqual(restored.desktopWatches.list().map(({ identity }) => identity.id), [receipt, report]);
+    assert.deepEqual(writes, ['arc', 'plat']);
+  } finally {
+    await restored.fiber.dispose();
+  }
+});

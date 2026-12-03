@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { CodexTurns, type AppServer, type AppServerMessage } from '@fractalsynapse/agent/codex';
 import { isRecord } from '../../codex/src/protocol.js';
+import type { McpService } from '../../mcp/src/plugin.js';
 import { InputRequest, parseQuestions, type LocalQuestion } from './input-request.js';
 import type { LocalTask, LocalTaskStore } from './task-store.js';
+import { runDesktopTask, taskInstructions } from './task-execution.js';
 
 interface Waiting {
   input: InputRequest;
@@ -23,6 +25,7 @@ export class LocalTasks {
     private readonly store: LocalTaskStore,
     private readonly workspace: string,
     private readonly changed: (task?: LocalTask) => void,
+    private readonly mcp?: Pick<McpService, 'task'>,
   ) {
     this.#turns = new CodexTurns(server);
     store.recover();
@@ -97,32 +100,22 @@ export class LocalTasks {
   }
 
   async #execute(task: LocalTask, text: string): Promise<void> {
-    const signal = this.#stop.signal;
+    const signal = AbortSignal.any([this.#stop.signal, this.server.signal]);
     let threadId: string | undefined;
     try {
+      const mcp = this.mcp?.task(signal);
       const result = await this.server.request('thread/start', {
         cwd: this.workspace, ephemeral: true, approvalPolicy: 'never', sandbox: 'read-only',
+        ...(mcp?.hasServices ? { developerInstructions: taskInstructions(mcp) } : {}),
       }, signal);
       if (!isRecord(result) || !isRecord(result.thread) || typeof result.thread.id !== 'string' ||
           typeof result.model !== 'string') throw new Error('Invalid Codex task thread');
       threadId = result.thread.id;
       this.#active.set(threadId, task);
-      let detail: string | undefined;
-      const turn = await this.#turns.run({
-        threadId,
-        collaborationMode: {
-          mode: 'plan', settings: { model: result.model, reasoning_effort: 'low', developer_instructions: null },
-        },
-        input: [{ type: 'text', text, text_elements: [] }],
-      }, {
-        signal,
-        observe({ method, params }) {
-          if (method === 'item/completed' && isRecord(params) && isRecord(params.item) &&
-              params.item.type === 'agentMessage' && params.item.phase !== 'commentary' &&
-              typeof params.item.text === 'string') detail = params.item.text.slice(0, 360);
-        },
+      const { status, detail } = await runDesktopTask(this.#turns, {
+        threadId, model: result.model, text, signal, ...(mcp?.hasServices ? { mcp } : {}),
       });
-      this.#save({ ...task, status: turn.status === 'completed' ? 'completed' : turn.status, ...(detail ? { detail } : {}) });
+      this.#save({ ...task, status, ...(detail ? { detail } : {}) });
     } catch {
       this.#save({ ...task, status: signal.aborted || this.server.signal.aborted ? 'interrupted' : 'failed' });
     } finally {

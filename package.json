@@ -17,6 +17,7 @@
     "verify:consumer": "npm run build --workspace @fractalsynapse/agent && node scripts/verify-consumer.mjs",
     "verify:downstream": "npm run build --workspace @fractalsynapse/agent && node scripts/verify-downstream.mjs",
     "verify:compose": "node scripts/verify-compose.mjs",
+    "verify:desktop": "node scripts/verify-desktop.mjs",
     "build:desktop": "npm run build --workspace @fractalsynapse/agent --workspace @assistant/desktop && node scripts/build-desktop.mjs"
   },
   "devDependencies": {

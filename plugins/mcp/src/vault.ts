@@ -1,12 +1,12 @@
 import { spawn } from 'node:child_process';
 
-export interface WatchVault {
+export interface CredentialVault {
   get(id: string, signal: AbortSignal): Promise<string | undefined>;
   set(id: string, credential: string): Promise<void>;
   clear(id: string): Promise<void>;
 }
 
-export class SecretServiceVault implements WatchVault {
+export class SecretServiceVault implements CredentialVault {
   #location: string;
 
   constructor(location: string) {

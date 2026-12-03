@@ -235,6 +235,18 @@ are separate release increments.
   local dispatch and notifications. Remote work stays with the platforms.
   Resuming reconciles its status. Voice is the everyday interface.
 
+Each MCP service entry has its Streamable HTTP endpoint URL, a required
+user-scoped bearer token, and task instructions. The settings page can add
+and remove any service without a platform selector. The desktop keeps the
+token in Secret Service and sends it only to the configured endpoint. Codex
+receives the service instructions and requests the token-scoped catalog
+when a task needs it. A structured Codex decision requests each call and the
+desktop returns its result to the same task. The first generic execution path admits tools marked
+read-only, validates their arguments, and delegates authorization to the
+server. Guarded replies and structured reviews use their specific platform
+adapters. A generic connection supplies tools for tasks. Platform watch
+metadata comes from the applicable adapter contract.
+
 For example, “Start a local task to summarize these changes and tell me when
 the ArcNexus release is ready” creates a local Codex task and adds a remote
 watch. The voice adapter passes the request to the coordinator. Each task
@@ -320,11 +332,12 @@ dependent evidence.
    Release structured approvals, distribution services, and applets through
    their own acceptance and review increments.
 
-Open implementation decisions include package and registry names, supported
-desktop targets after Linux, the executable packager and browser-free audio
-adapter, the pinned Codex build, and Platfolio's unattended authentication
-path. Keep those choices in the relevant contract or operating documentation
-as evidence closes them.
+The shared package is `@fractalsynapse/agent` on npm, and the worker image uses
+GitHub Container Registry. The first desktop target is Linux x86-64 with Node.js
+single-executable packaging, PipeWire audio, and a pinned embedded Codex build.
+GitHub Releases is the approved desktop distribution channel after acceptance.
+Live platform identity and endpoint contracts remain open while the platform
+owners rework those surfaces.
 
 ## Knowledge base index
 
@@ -339,7 +352,7 @@ as evidence closes them.
 | Repository and decision procedure | [Project instructions](../AGENTS.md), [configuration guide](project-configuration.md), and [scaffold maintenance policy](MAINTAINING.md). |
 | Verification and evidence | [Scaffold validation guide](validation.md) and [current scaffold validation results](validation-results.md). Record product acceptance near the gateway and shared contract designs as they are introduced. |
 | Package, profile, and compatibility reference | [Package API](../packages/agent/README.md), [downstream qualification](foundation-evidence.md#downstream-qualification-design), and [worker profiles](worker.md). Link each published version to its supported adapters and profiles. |
-| Deployment and desktop operation | Add the image deployment runbook and desktop installation, permissions, settings, and troubleshooting guides with their first releases. Link release evidence from those guides. |
+| Shipping and recovery | [Worker registry and Platfolio handoff](worker.md#github-release-and-platfolio-handoff), [Linux distribution and recovery](desktop.md#linux-distribution-and-recovery). |
 | Design decisions | Record decisions in the section or contract they change. Split a decision into its own indexed document if it needs rationale and evidence beyond that section. |
 
 ### Reference checkouts

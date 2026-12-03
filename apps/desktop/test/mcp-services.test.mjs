@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { once } from 'node:events';
+import { test } from 'node:test';
+import { Context } from 'cordis';
+import { mcpPlugin } from '../dist/plugins/mcp/src/plugin.js';
+import { SettingsStore } from '../dist/plugins/desktop/src/settings.js';
+import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
+import { runDesktopTask, taskInstructions } from '../dist/plugins/desktop/src/task-execution.js';
+
+test('settings connects and removes token-scoped MCP services, and tasks use only admitted tools', async (context) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-mcp-'));
+  context.after(() => rm(dir, { recursive: true, force: true }));
+  const credential = 'fixture-' + randomUUID();
+  let calls = 0;
+  const server = createServer(async (req, res) => {
+    assert.equal(req.url, '/example/mcp');
+    assert.equal(req.headers.authorization, 'Bearer ' + credential);
+    if (req.method !== 'POST') return res.writeHead(405).end();
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const request = JSON.parse(body);
+    if (request.method === 'notifications/initialized') return res.writeHead(202).end();
+    const reply = (result) => res.writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }));
+    if (request.method === 'initialize') return reply({
+      protocolVersion: request.params.protocolVersion, capabilities: { tools: {} },
+      serverInfo: { name: 'documentation', version: '1' },
+    });
+    if (request.method === 'tools/list') return reply({ tools: [{
+      name: 'find_guide', description: 'Find a documentation guide.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+      annotations: { readOnlyHint: true },
+    }, { name: 'change_guide', inputSchema: { type: 'object' } }] });
+    assert.equal(request.method, 'tools/call');
+    assert.deepEqual(request.params, { name: 'find_guide', arguments: { query: 'release' } });
+    calls++;
+    return reply({ content: [{ type: 'text', text: 'The guide is verified. ' + credential }] });
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  context.after(() => { server.closeAllConnections(); server.close(); });
+  const url = 'http://127.0.0.1:' + server.address().port + '/example/mcp';
+  const secrets = new Map();
+  const vault = {
+    async get(id) { return secrets.get(id); },
+    async set(id, secret) { secrets.set(id, secret); },
+    async clear(id) { secrets.delete(id); },
+  };
+  const path = join(dir, 'mcp.sqlite');
+  const root = new Context();
+  await root.use(mcpPlugin, { path, vault });
+  const service = root.desktopMcp;
+  context.after(() => root.fiber.dispose());
+  const settings = await SettingsStore.open(join(dir, 'settings.json'));
+  const page = await serveSettings(settings, {
+    status: () => ({ account: 'signed-in', microphone: 'Off', voice: 'Idle' }),
+    change() {}, signIn: async () => {}, signOut: async () => {}, mcp: service,
+  });
+  context.after(() => page.close());
+  const address = new URL(page.url);
+  const authority = 'Bearer ' + address.hash.slice(1);
+  const request = (route, body, origin = address.origin) => fetch(address.origin + route, {
+    method: 'POST', headers: { authorization: authority, origin, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const markup = await (await fetch(address.origin)).text();
+  assert.match(markup, /MCP server URL/);
+  assert.match(markup, /Agent instructions/);
+  assert.doesNotMatch(markup, /spoke origin|ArcNexus API origin|Project ID/);
+  const input = { url, token: credential, instructions: 'Use for release documentation.' };
+  assert.equal((await request('/api/mcp-services', { ...input, token: '' })).status, 400);
+  assert.equal((await request('/api/mcp-services', input, 'https://foreign.example')).status, 403);
+  const added = await request('/api/mcp-services', input);
+  assert.equal(added.status, 200);
+  const configured = await added.json();
+  assert.ok(!JSON.stringify(configured).includes(credential));
+  const id = configured.mcp[0].id;
+  assert.deepEqual(configured.mcp[0], { id, url, instructions: input.instructions });
+  assert.equal((await request('/api/mcp-services', input)).status, 400);
+  assert.ok(!(await readFile(path)).includes(credential));
+  const reloaded = new Context();
+  await reloaded.use(mcpPlugin, { path, vault });
+  try { assert.deepEqual(reloaded.desktopMcp.list(), configured.mcp); }
+  finally { await reloaded.fiber.dispose(); }
+  const run = service.task(new AbortController().signal);
+  assert.ok(run.instructions.includes(input.instructions));
+  assert.ok(!run.instructions.includes(credential));
+  const invoke = (tool, args) => run.invoke('assistant_mcp_call', { service: id, tool, arguments: args });
+  await assert.rejects(invoke('find_guide', { query: 'release' }));
+  const tools = await run.invoke('assistant_mcp_list', { service: id });
+  assert.deepEqual(tools.map(({ name, readOnly }) => [name, readOnly]), [['find_guide', true], ['change_guide', false]]);
+  await assert.rejects(invoke('find_guide', { query: 1 }));
+  await assert.rejects(invoke('change_guide', {}));
+  const result = await invoke('find_guide', { query: 'release' });
+  assert.match(JSON.stringify(result), /guide is verified/);
+  assert.ok(!JSON.stringify(result).includes(credential));
+  assert.equal(calls, 1);
+
+  const signal = new AbortController().signal;
+  const task = service.task(signal);
+  assert.match(taskInstructions(task), /Use for release documentation/);
+  assert.doesNotMatch(taskInstructions(task), new RegExp(credential));
+  const decisions = [
+    { kind: 'discover', service: id },
+    { kind: 'call', service: id, tool: 'find_guide', argumentsJson: '{"query":"release"}' },
+    { kind: 'finish', text: 'The guide is verified.' },
+  ];
+  const resultFromCodex = await runDesktopTask({ async run(params, { observe }) {
+    assert.equal(params.threadId, 'task-thread');
+    assert.ok(params.outputSchema);
+    const decision = decisions.shift();
+    const input = params.input[0].text;
+    if (decision.kind === 'call') assert.match(input, /find_guide/);
+    if (decision.kind === 'finish') assert.match(input, /The guide is verified/);
+    observe({ method: 'item/completed', params: { item: { type: 'agentMessage', text: JSON.stringify(decision) } } });
+    return { status: 'completed' };
+  } }, { threadId: 'task-thread', model: 'fixture', text: 'Find the release guide.', signal, mcp: task });
+  assert.deepEqual(resultFromCodex, { status: 'completed', detail: 'The guide is verified.' });
+  assert.equal(calls, 2);
+  assert.equal((await request('/api/mcp-services/remove', { id })).status, 200);
+  assert.equal(secrets.size, 0);
+  assert.deepEqual(service.list(), []);
+  await assert.rejects(invoke('find_guide', { query: 'release' }));
+  assert.equal(calls, 2);
+});
