@@ -75,12 +75,40 @@ filter qualifies local speech onset. Keep a rolling 240 ms of audio locally
 until speech starts, then send the unfiltered lead-in and stream through pauses
 until release.
 
+### Incomplete transcript recovery
+
 Some App Server v3 turns emit user transcript fragments and a client
 handoff without a final transcript. Accept the handoff only when its text
 matches the user fragments from the current capture. Use the user words
 for routing and allow a subsequent final transcript to replace the fallback
 before dispatch. A conflicting handoff or an unfinished fragment alone
-must not start a task or reply to a request.
+must not start a task or reply to a request. If the capture ends with
+an unfinished fragment, allow up to 5.5 seconds for completion after
+the last fragment. This also applies when an earlier segment was
+finalized. On timeout, stop the voice session to retire its pending
+transcript and ask the user to repeat the full request with the
+microphone off. A quiet hold needs no reply.
+
+The controller acceptance check supplies a confirmed segment followed
+by a partial reply and a late final from the old session. Require the
+repeat prompt, no dispatch, and acceptance of a fully transcribed reply
+on the next hold. Also check a fragment followed by a timely final to
+verify that the ordinary reply path stays intact.
+
+On December 3, 2026, a generated spoken reply reached managed App Server
+v3 as a fragment without a final transcript or corroborating handoff.
+The prior controller cleared the capture silently. In a separate controlled
+run against the same pinned App Server, a development transport fixture
+withheld the first utterance's final event. The controller closed the old
+session, asked for a repeat through managed speech with capture off, and
+completed exactly one Codex task when the operator command was replayed as
+generated audio. The tests also verify that a finalized prefix cannot launch
+a task while a later fragment remains open. In a separate launch through the
+single-file candidate's default embedded App Server, a generated command
+completed one local task and delivered audio with capture closed. These
+checks used simulated audio devices and no live partner services.
+
+### Playback and interruption
 
 Buffer the first 100 ms of audible output before starting PipeWire playback.
 Capture keeps its low latency. An interruption discards queued output and

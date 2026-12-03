@@ -163,6 +163,59 @@ test('an exact voice handoff dispatches user words once and a conflicting handof
   await controller.pause();
 });
 
+for (const prefix of ['', 'Start a task to say ready']) {
+  const scenario = prefix ? 'an unfinished segment after a final' : 'a transcript fragment alone';
+  test(scenario + ' asks for a repeat with capture closed', async (context) => {
+    context.mock.timers.enable({ apis: ['setTimeout'] });
+    const closing = Promise.withResolvers();
+    const messages = [];
+    const answers = [];
+    let capturing = false;
+    let closes = 0;
+    const controller = new VoiceController({
+      question: { token: 'current', text: 'Which direction?', choices: [] },
+      start() { assert.fail('An unfinished request started a task'); },
+      answer(token, text) { answers.push([token, text]); return true; },
+    }, {
+      prepare: async () => {}, hold() {},
+      close() { closes++; return closing.promise; },
+      async speak(text, current) {
+        if (!current()) return;
+        assert.equal(capturing, false);
+        messages.push(text);
+      },
+    }, {
+      capture() { capturing = true; return () => { capturing = false; }; },
+    }, { enabled: () => true, microphone() {}, failure: (error) => { throw error; } });
+
+    controller.press();
+    if (prefix) controller.transcript(prefix, 'final');
+    controller.release();
+    await Promise.resolve();
+    controller.transcript('West', 'delta');
+    context.mock.timers.tick(750);
+    assert.deepEqual(answers, []);
+    assert.equal(closes, 0);
+    context.mock.timers.tick(4750);
+    assert.equal(closes, 1);
+    controller.transcript('West, once the rollout ends', 'final');
+    assert.deepEqual(messages, []);
+    closing.resolve();
+    await Promise.resolve();
+    assert.deepEqual(messages, ['I did not catch the full request. Please repeat it.']);
+    assert.deepEqual(answers, []);
+
+    controller.press();
+    controller.transcript('North', 'delta');
+    controller.release();
+    await Promise.resolve();
+    controller.transcript('North', 'final');
+    context.mock.timers.tick(750);
+    assert.deepEqual(answers, [['current', 'North']]);
+    assert.equal(closes, 1);
+  });
+}
+
 test('a remote action is announced once with capture closed', async () => {
   let notice;
   const spoken = [];
