@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { X509Certificate } from 'node:crypto';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 const bundle = await readFile('/etc/ssl/certs/ca-certificates.crt', 'utf8');
 const root = bundle.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/)?.[0];
 assert.ok(root, 'The worker image must include its OS CA trust bundle');
 assert.ok(new X509Certificate(root).ca);
+
+assert.deepEqual(await readdir('/data'), [], 'The image must not carry worker state');
+await assert.rejects(access(join(homedir(), '.codex', 'auth.json')), { code: 'ENOENT' });
+await assert.rejects(access('/etc/assistant/profile.json'), { code: 'ENOENT' });
 
 const manifest = JSON.parse(await readFile('/opt/assistant/packages/agent/package.json', 'utf8'));
 const { AppServer } = await import(manifest.name + '/codex');

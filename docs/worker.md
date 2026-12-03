@@ -64,9 +64,16 @@ publishing a host port. The endpoint returns readiness. Stop the service
 with `docker compose stop` to retain state for the next run.
 
 The worker image includes the operating system's CA bundle for the embedded
-Codex process. Validate the bundle and start the real App Server from the
-image before running the scripted two-profile Compose check. Check managed
-account routing with a real signed-in profile locally before release.
+Codex process. The Compose verifier checks the image's empty state directory
+and starts its real App Server. It verifies that an unsupported profile,
+an unregistered capability, and an unsigned-in worker admit no queued work.
+
+The verifier then runs a scoped lookup and a workflow that waits for an
+answer in two Compose projects. It checks their image and volume identities,
+rejects a cross-scope reply, checks a clean shutdown, and counts one durable
+commit per scope after restart. This portion uses a scripted App Server.
+Separately, qualify managed account routing and work with independent test
+accounts before completing the worker identity checks.
 
 Use the same image and mounts for the following commands. Pass the profile
 path first, followed by the operation.
@@ -111,3 +118,19 @@ platform metadata and deployment settings and owns the hosted environment.
 The Compose file declares
 both entrypoint and arguments so Platfolio can map them into the provider's
 single start command.
+
+## Recover or roll back
+
+Use the same Compose project name and keep its named volume when restarting.
+Inspect `status` after startup to find retained holds and committed work.
+Answer a retained hold using both of its current IDs. The worker resumes the
+held run and checks the existing receipt before repeating a commit.
+
+Before upgrading, stop the worker and record the verified image reference
+and profile revision. Keep a private backup of the stopped volume. It can
+contain both work data and the managed sign-in. Prefer restoring a known
+compatible image, profile, and volume backup as a set. Keep the newer
+volume available until you reconcile work accepted after the backup.
+Reauthenticate the restored profile if needed. Start with the prior verified
+digest and `--no-build`, wait for readiness, and confirm receipts with
+`status`. Use only one active owner for the volume throughout recovery.
