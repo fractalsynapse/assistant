@@ -10,6 +10,8 @@ const speechLeadFrames = 240 / voiceFrameMs;
 interface VoiceTasks {
   readonly question: LocalQuestion | undefined;
   start(text: string): string;
+  converse(text: string): string;
+  newConversation(): boolean;
   answer(token: string, text: string): boolean;
   list(): readonly LocalTask[];
 }
@@ -229,6 +231,10 @@ export class VoiceController {
     const follow = /^(?:please )?watch (?:my |the )?current arc ?nexus workflow(?: in project ([a-z0-9_-][a-z0-9._-]{0,127}))?$/
       .exec(transcriptKey(text));
     if (follow) return this.#watchCurrent(follow[1]);
+    if (/^(?:please )?(?:start (?:a )?)?new conversation[?.!]*$/i.test(text)) {
+      const started = this.tasks.newConversation();
+      return this.voice.speak(started ? 'I started a new conversation.' : 'There is no saved conversation to reset.');
+    }
     const task = /^(?:please )?start (?:a )?task(?: to)?[,:]?\s+(.+)$/is.exec(text)?.[1];
     if (task) {
       this.tasks.start(task);
@@ -257,7 +263,7 @@ export class VoiceController {
       return;
     }
     if (replyText(text) !== undefined) return this.voice.speak('There is no current question to answer.');
-    this.tasks.start(text);
+    this.tasks.converse(text);
   }
 
   async #watchCurrent(scope?: string): Promise<void> {

@@ -63,6 +63,9 @@ for await (const line of lines) {
     case 'thread/start':
       reply(request, { thread: { id: 'worker-' + ++threadCount }, model: 'fixture-model' });
       break;
+    case 'thread/resume':
+      reply(request, { thread: { id: request.params.threadId, turns: [] }, model: 'fixture-model' });
+      break;
     case 'thread/unsubscribe':
       reply(request, {});
       break;

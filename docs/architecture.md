@@ -228,6 +228,14 @@ are separate release increments.
   Validate against the latest remote state before submitting. A hold pauses
   its own workflow or turn. Other workflows and the voice interface stay
   available. Account and permission checks belong to the connector and host.
+- **Continue a conversation.** Use one local Codex conversation for ordinary
+  requests and follow-ups. Serialize its turns and keep explicitly started
+  background tasks on independent threads. Codex owns the conversation
+  transcript. The desktop keeps a thread reference scoped to the verified
+  managed account and local workspace. Sign-out or an account change retires
+  that account's queued conversation work. A fresh conversation replaces
+  the active reference. Keep task receipts and exact input routing in the
+  existing task journal and handlers.
 - **Control and configure.** Serve one page on a loopback-only, locally
   authorized settings gateway. Configure the shortcut, voice and persona,
   monitoring cadence, and connected accounts. Show availability and provide

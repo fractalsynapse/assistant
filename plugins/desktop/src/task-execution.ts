@@ -15,8 +15,11 @@ const decisionSchema = {
   additionalProperties: false,
 };
 
-export function taskInstructions(mcp: McpTask): string {
+export function taskInstructions(mcp?: McpTask): string {
+  const input = 'If you need an answer from the user to continue, use request_user_input and wait for the response.';
+  if (!mcp) return input;
   return [
+    input,
     mcp.instructions,
     'Return a structured decision. For completion, use kind finish and put the actual result in text.',
     'To see a configured service catalog, use kind discover with its ID in service.',
