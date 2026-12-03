@@ -123,7 +123,8 @@ function updateConnections(remote) {
   field('connections').hidden = !remote.connections.length && !remote.watches.length;
   const connections = field('connection');
   const selected = connections.value;
-  connections.replaceChildren(...remote.connections.map(({ id, scope }) => new Option(scope, id)));
+  connections.replaceChildren(...remote.connections.map(({ id, scope, unavailable }) =>
+    new Option(unavailable ? scope + ' (inactive)' : scope, id)));
   if (remote.connections.some(({ id }) => id === selected)) connections.value = selected;
   field('watch').hidden = !remote.connections.length;
   field('watches').replaceChildren(...remote.watches.map(({ source, label, status }) => {

@@ -19,6 +19,7 @@ interface InputTarget {
 export class WatchMonitor {
   readonly #current = new Map<string, WatchSnapshot>();
   readonly #pending = new Map<string, Promise<void>>();
+  readonly #connectionLifetimes = new Map<string, AbortController>();
   readonly #feeds = new Map<string, WatchSubscription>();
   readonly #timelines = new Map<string, { execution: string; subscription: WatchSubscription }>();
   #session: AbortController | undefined;
@@ -71,18 +72,20 @@ export class WatchMonitor {
 
   async reviewLink(token: string): Promise<string | undefined> {
     const target = this.#reviewTarget();
-    const signal = this.#session?.signal;
-    if (!target || target.token !== token || !signal) return;
+    const session = this.#session;
+    if (!target || target.token !== token || !session) return;
     const { adapter, watch, request } = target;
+    const signal = this.#connectionSignal(watch.identity.connection, session.signal);
     const url = await adapter.reviewLink!(watch.identity.id, request, signal);
     if (!signal.aborted && this.#adapter(watch.identity) === adapter && this.review?.token === token) return url;
   }
 
   async answer(token: string, text: string): Promise<WatchReplyResult> {
     const target = this.#replyTarget(token);
-    const signal = this.#session?.signal;
-    if (!target || !signal || !text.trim() || text.length > 4000) return 'stale';
+    const session = this.#session;
+    if (!target || !session || !text.trim() || text.length > 4000) return 'stale';
     const { adapter, watch, request } = target;
+    const signal = this.#connectionSignal(watch.identity.connection, session.signal);
     const current = await this.#readReply(target, signal);
     if (!current || signal.aborted || this.#adapter(watch.identity) !== adapter) return 'unavailable';
     if (current.state !== 'waiting' || current.request?.kind !== 'question' || current.request.canAnswer === false ||
@@ -132,12 +135,15 @@ export class WatchMonitor {
   }
 
   disconnect(connection: string): void {
+    this.#connectionLifetimes.get(connection)?.abort();
+    this.#connectionLifetimes.delete(connection);
     for (const { key, identity } of this.store.list()) {
       if (identity.connection !== connection) continue;
       this.#stopFeed(key);
       this.#stopTimeline(key);
       this.#current.delete(key);
     }
+    this.options.changed?.();
   }
 
   async reconcile(): Promise<void> {
@@ -200,7 +206,17 @@ export class WatchMonitor {
     if (this.#closed) return;
     this.#closed = true;
     this.pause();
+    this.#connectionLifetimes.clear();
     this.store.close();
+  }
+
+  #connectionSignal(connection: string, signal: AbortSignal): AbortSignal {
+    let lifetime = this.#connectionLifetimes.get(connection);
+    if (!lifetime) {
+      lifetime = new AbortController();
+      this.#connectionLifetimes.set(connection, lifetime);
+    }
+    return AbortSignal.any([lifetime.signal, signal]);
   }
 
   #adapter(identity: WatchIdentity): WatchAdapter | undefined {
@@ -268,7 +284,7 @@ export class WatchMonitor {
       this.#current.delete(key);
       return;
     }
-    const read = this.#refresh(watch, adapter, signal).finally(() => {
+    const read = this.#refresh(watch, adapter, this.#connectionSignal(identity.connection, signal)).finally(() => {
       if (this.#pending.get(key) === read) this.#pending.delete(key);
     });
     this.#pending.set(key, read);

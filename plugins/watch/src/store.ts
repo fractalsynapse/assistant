@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { openDatabase } from '../../journal/src/database.js';
 import { watchKey, type TimelinePoint, type WatchIdentity, type WatchOutcome } from './contracts.js';
 
+const readiness = 'INTEGER NOT NULL DEFAULT 1 CHECK (ready IN (0, 1))';
+
 export interface WatchConnection {
   id: string;
   kind: 'arcnexus' | 'platfolio';
@@ -10,6 +12,7 @@ export interface WatchConnection {
   scope: string;
   feedOrigin?: string;
   webOrigin?: string;
+  unavailable?: true;
 }
 
 export interface StoredWatch {
@@ -41,26 +44,36 @@ export class WatchStore {
       ) STRICT;
       CREATE TABLE IF NOT EXISTS desktop_watch_connections (
         id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('arcnexus', 'platfolio')),
-        origin TEXT NOT NULL, scope TEXT NOT NULL, feed_origin TEXT, web_origin TEXT
+        origin TEXT NOT NULL, scope TEXT NOT NULL, feed_origin TEXT, web_origin TEXT, ready ${readiness}
       ) STRICT;
     `);
     this.#ensureColumn('desktop_watch_connections', 'feed_origin');
     this.#ensureColumn('desktop_watch_connections', 'web_origin');
+    this.#ensureColumn('desktop_watch_connections', 'ready', readiness);
     this.#ensureColumn('desktop_watch_replies', 'operation');
   }
 
   connections(): readonly WatchConnection[] {
     return this.#database.prepare('SELECT * FROM desktop_watch_connections ORDER BY rowid').all()
-      .map(({ id, kind, origin, scope, feed_origin, web_origin }) => ({
+      .map(({ id, kind, origin, scope, feed_origin, web_origin, ready }) => ({
         id: String(id), kind: kind === 'arcnexus' ? 'arcnexus' : 'platfolio', origin: String(origin), scope: String(scope),
         ...(typeof feed_origin === 'string' ? { feedOrigin: feed_origin } : {}),
         ...(typeof web_origin === 'string' ? { webOrigin: web_origin } : {}),
+        ...(ready === 1 ? {} : { unavailable: true as const }),
       }));
   }
 
   connect({ id, kind, origin, scope, feedOrigin, webOrigin }: WatchConnection): void {
-    this.#database.prepare('INSERT INTO desktop_watch_connections (id, kind, origin, scope, feed_origin, web_origin) VALUES (?, ?, ?, ?, ?, ?)')
+    this.#database.prepare('INSERT INTO desktop_watch_connections (id, kind, origin, scope, feed_origin, web_origin, ready) VALUES (?, ?, ?, ?, ?, ?, 0)')
       .run(id, kind, origin, scope, feedOrigin ?? null, webOrigin ?? null);
+  }
+
+  activate(id: string): void {
+    this.#database.prepare('UPDATE desktop_watch_connections SET ready = 1 WHERE id = ?').run(id);
+  }
+
+  deactivate(id: string): boolean {
+    return this.#database.prepare('UPDATE desktop_watch_connections SET ready = 0 WHERE id = ?').run(id).changes > 0;
   }
 
   disconnect(id: string): void {
@@ -131,9 +144,10 @@ export class WatchStore {
     this.#database.close();
   }
 
-  #ensureColumn(table: 'desktop_watch_connections' | 'desktop_watch_replies', column: 'feed_origin' | 'web_origin' | 'operation'): void {
+  #ensureColumn(table: 'desktop_watch_connections' | 'desktop_watch_replies',
+                column: 'feed_origin' | 'web_origin' | 'operation' | 'ready', definition = 'TEXT'): void {
     if (!this.#database.prepare('PRAGMA table_info(' + table + ')').all().some(({ name }) => name === column)) {
-      this.#database.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' TEXT');
+      this.#database.exec('ALTER TABLE ' + table + ' ADD COLUMN ' + column + ' ' + definition);
     }
   }
 }
