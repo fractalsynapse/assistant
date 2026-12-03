@@ -320,6 +320,12 @@ The release contains the single `assistant-linux-x64` executable and a
 and acceptance evidence in the release notes. Keep the tested executable
 for upload so the checksum describes the exact accepted bytes.
 
+The pinned-source build keeps the temporary directory out of the
+embedded script filename. CI builds again into a different directory and
+compares the two executables byte for byte. Keep the accepted artifact
+and its checksum for distribution.
+[Node SEA serializer](https://github.com/nodejs/node/blob/v24.23.0/src/node_sea.cc#L83-L87)
+
 Run the offline desktop check against the candidate before distribution.
 It launches the file as a regular user in Debian 13 with an empty state
 directory and verifies the embedded Codex identity and notices. Repeat the

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { copyFile, link, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, promisify } from 'node:util';
@@ -107,10 +107,11 @@ try {
   const sea = join(work, 'sea.json');
   const blob = join(work, 'assistant.blob');
   await writeFile(sea, JSON.stringify({
-    main: entry, output: blob, disableExperimentalSEAWarning: true,
+    // SEA stores the entry filename in the executable.
+    main: basename(entry), output: basename(blob), disableExperimentalSEAWarning: true,
     assets: { 'codex-app-server': asset, 'task-models': taskCatalog, notices: noticeFile },
   }));
-  await run(process.execPath, ['--experimental-sea-config', sea]);
+  await run(process.execPath, ['--experimental-sea-config', sea], { cwd: work });
   const executable = join(work, 'assistant');
   await copyFile(process.execPath, executable);
   await inject(executable, 'NODE_SEA_BLOB', await readFile(blob), { sentinelFuse });
