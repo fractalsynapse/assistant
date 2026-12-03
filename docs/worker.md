@@ -58,8 +58,8 @@ that the file-based entry point accepts.
 
 ### Configure a worker that uses lookup
 
-Select `lookup` in `agent.capabilities` to use the catalog bundled with the
-worker candidate. The image supplies the model and catalog arguments when
+Select `lookup` in `agent.capabilities` to use the catalog bundled with
+worker 0.1.2. The image supplies the model and catalog arguments when
 the profile uses its embedded Codex executable and leaves `codex.args`
 unset. Profiles with no capabilities keep the standard launch arguments.
 An explicit `codex.args` value, including an empty array, or a custom
@@ -173,9 +173,9 @@ verifies that image through Compose. The workflow reports an
 Actions token. The dedicated worker's Codex sign-in stays on its own volume.
 [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry)
 
-Use worker 0.1.1 or newer for managed ChatGPT. It includes the OS trust
-bundle that Codex needs to discover its workspace route.
-[Worker 0.1.1](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.1)
+Use worker 0.1.2 for the bundled direct-tool profile. It includes the
+OS trust bundle that Codex needs to discover its workspace route.
+[Worker 0.1.2](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.2)
 
 Managed App Server sign-in is used here for local Compose operation.
 Platfolio must select a supported authentication integration when it
