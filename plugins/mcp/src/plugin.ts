@@ -118,6 +118,18 @@ export class McpService {
     return this.#connect(connection, signal, (client, _token, scopedSignal) => action(client, scopedSignal));
   }
 
+  async getAtOrigin(id: string, url: URL, init: { signal: AbortSignal; headers?: HeadersInit }): Promise<Response> {
+    const connection = this.list().find((service) => service.id === id);
+    if (!connection || url.origin !== new URL(connection.url).origin || url.username || url.password) {
+      throw new Error('MCP companion endpoint is outside its configured origin');
+    }
+    const signal = this.#connectionSignal(id, init.signal);
+    const token = await this.#token(id, signal);
+    const headers = new Headers(init.headers);
+    headers.set('authorization', 'Bearer ' + token);
+    return this.#http(url, { method: 'GET', headers, signal, redirect: 'error' });
+  }
+
   task(signal: AbortSignal): McpTask {
     return new McpTask(this.list().filter(({ id }) => this.#active.has(id)), signal, this.#connect.bind(this));
   }
@@ -142,11 +154,21 @@ export class McpService {
 
   async #connect<T>(service: McpConnection, task: AbortSignal,
                     action: (client: Client, token: string, signal: AbortSignal) => Promise<T>): Promise<T> {
-    const active = this.#active.get(service.id);
-    if (!active) throw new Error('MCP service is not connected');
-    const signal = AbortSignal.any([task, active.signal, AbortSignal.timeout(10_000)]);
-    const token = await this.#vault.get(service.id, signal);
-    if (!token || /\s/.test(token)) throw new Error('MCP credential unavailable');
+    const signal = this.#connectionSignal(service.id, AbortSignal.any([task, AbortSignal.timeout(10_000)]));
+    const token = await this.#token(service.id, signal);
     return useMcpClient(new URL(service.url), 'Bearer ' + token, signal, this.#http, (client) => action(client, token, signal));
+  }
+
+  #connectionSignal(id: string, signal: AbortSignal): AbortSignal {
+    const active = this.#active.get(id);
+    if (!active) throw new Error('MCP service is not connected');
+    return AbortSignal.any([signal, active.signal]);
+  }
+
+  async #token(id: string, signal: AbortSignal): Promise<string> {
+    const token = await this.#vault.get(id, signal);
+    signal.throwIfAborted();
+    if (!token || /\s/.test(token)) throw new Error('MCP credential unavailable');
+    return token;
   }
 }

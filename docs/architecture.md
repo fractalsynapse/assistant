@@ -256,7 +256,7 @@ The server uses the token to identify the user and enforce their access policy
 when listing and calling tools. Each entry contains the Streamable HTTP endpoint
 URL, that token, and task instructions. The settings page can add and remove
 any service without a platform selector. The desktop keeps the token in
-Secret Service and sends it only to the configured endpoint. Codex
+Secret Service. MCP requests send it only to the configured endpoint. Codex
 receives the service instructions and requests the token-scoped catalog
 when a task needs it. A structured Codex decision requests each call and the
 desktop returns its result to the same task. The first generic execution path admits tools marked
@@ -267,8 +267,13 @@ matches the ArcNexus operator route, the watch adapter can derive the project
 from that URL. Before monitoring a receipt, verify the operator server
 identity and read the exact receipt with the registered service token.
 Link the watch to the service identity and reuse its credential lifecycle.
-Use periodic MCP reads for this connection. Feed and browser origins
-require their own verified configuration. Platfolio's current support API
+An ArcNexus web gateway can expose the MCP endpoint at
+`/api/projects/{project}/mcp`, proxy the existing feed routes under the same
+`/api` prefix, and serve the native review pages on that origin. Start
+authenticated feeds only after the configured operator endpoint has
+verified the exact receipt. Keep browser links on that origin and free of
+the token. The bare `/projects/{project}/mcp` endpoint uses periodic MCP
+reads. Platfolio's current support API
 retains a separate scoped setup until its public MCP and identity contract
 is available.
 

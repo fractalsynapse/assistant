@@ -223,7 +223,7 @@ export class WatchMonitor {
   }
 
   #startFeed(watch: StoredWatch): void {
-    if (this.#feeds.has(watch.key)) return;
+    if (this.#feeds.has(watch.key) || !this.#current.has(watch.key)) return;
     const adapter = this.#adapter(watch.identity);
     if (!adapter?.follow) return;
     this.#feeds.set(watch.key, this.#subscribe(watch, watch.identity.id, adapter.follow.bind(adapter)));
