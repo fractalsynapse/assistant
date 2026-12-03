@@ -455,18 +455,37 @@ compares the two executables byte for byte. Keep the accepted artifact
 and its checksum for distribution.
 [Node SEA serializer](https://github.com/nodejs/node/blob/v24.23.0/src/node_sea.cc#L83-L87)
 
-Run the offline desktop check against the candidate before distribution.
-It launches the file as a regular user in Debian 13 with an empty state
-directory and verifies the embedded Codex identity and notices. Repeat the
-same check after downloading the release. It covers packaging and startup.
-The signed-in, closed-browser acceptance checks establish voice and service
-behavior separately.
+### Stage and verify the release assets
+
+Set `accepted_sha256` to the digest recorded for the reviewed candidate.
+Stage the exact executable in a new directory, then verify the checksum
+from that directory. Staging prepares local files for the eventual upload.
 
 ```sh
-npm run verify:desktop -- /path/to/assistant-linux-x64
+npm run verify:desktop -- --sha256 "$accepted_sha256" \
+  --stage /path/to/desktop-assets /path/to/tested-executable
+cd /path/to/desktop-assets
+sha256sum --check --strict SHA256SUMS
 ```
 
-Download both assets to the same directory as a regular user. Verify the
+The verifier checks the digest before launching the copy. It runs as a
+regular user in an offline Debian 13 container with an empty state
+directory and verifies the embedded Codex identity and notices. Successful
+staging creates the executable and a portable `SHA256SUMS`. A mismatch
+or startup failure leaves no new bundle. An existing destination stays
+intact. The packaging check covers startup. Signed-in, closed-browser
+acceptance covers voice and service behavior.
+
+The December 3, 2026 rehearsal staged the Linux candidate with SHA-256
+`8b4ed18fecd36833480715244695e42de00242bb9f7153760f6f940e65755f5e`.
+A separate directory received copies of the two assets. Its checksum
+matched and the executable passed the offline launch as a regular user.
+The automated check covers a digest mismatch before launch, cleanup after
+a failed launch, and preservation of an existing bundle. The staged assets
+remain local while live acceptance is open.
+
+After publication, download both assets to the same directory as a regular
+user. Compare their digest with the reviewed candidate and verify the
 checksum before setting executable permission and running the diagnostic.
 
 ```sh

@@ -1,5 +1,4 @@
 import { execFile, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { copyFile, link, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -10,6 +9,7 @@ import { parseArgs, promisify } from 'node:util';
 import { build } from 'esbuild';
 import { inject } from 'postject';
 import upstream from '../plugins/desktop/src/codex-asset.json' with { type: 'json' };
+import { sha256 } from './desktop-digest.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const run = promisify(execFile);
@@ -23,14 +23,8 @@ const output = resolve(values.output ?? join(root, 'apps/desktop/dist/assistant-
 await mkdir(dirname(output), { recursive: true });
 const work = await mkdtemp(join(dirname(output), '.assistant-sea-'));
 
-async function fileDigest(path) {
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  return hash.digest('hex');
-}
-
 async function verify(path, digest) {
-  if (await fileDigest(path) !== digest) throw new Error('Artifact digest mismatch for ' + path);
+  if (await sha256(path) !== digest) throw new Error('Artifact digest mismatch for ' + path);
 }
 
 async function download(url, path, digest) {
@@ -116,7 +110,7 @@ try {
   await copyFile(process.execPath, executable);
   await inject(executable, 'NODE_SEA_BLOB', await readFile(blob), { sentinelFuse });
   await link(executable, output);
-  console.log(await fileDigest(output) + '  ' + output);
+  console.log(await sha256(output) + '  ' + output);
 } finally {
   await rm(work, { recursive: true, force: true });
 }
