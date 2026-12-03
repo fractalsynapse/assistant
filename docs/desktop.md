@@ -1194,6 +1194,20 @@ transcribed normally and completed one task. The matching Linux executable
 `c3fd180a880c6e5f9e100890bfe1e2155148cee30d5e18f936f361cd2fa280db`
 passed the offline launch and checksum check.
 
+#### Physical command after interruption
+
+The same staged executable completed a standalone spoken “done” task.
+In a separate two-hold sequence, the desktop completed a spoken report
+request, started playback with capture off, then stopped playback during
+the next physical F12 hold. Capture remained active until release. The
+next hold produced one new task with result `done`, and the desktop sent
+the result to playback with capture off. Process inspection before playback
+showed the embedded Codex companion and the shortcut helper as children.
+
+A separate launch through the packaged settings gateway used a shortcut
+portal fixture. It registered F12 on a fresh profile, saved F9, and requested
+F9 again after restart. Capture stayed off for the full settings check.
+
 ### Concurrent announcement acceptance
 
 The Linux candidate with SHA-256
