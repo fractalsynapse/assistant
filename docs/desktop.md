@@ -96,6 +96,14 @@ playback current. Interruption clears the application queue and closes the
 PipeWire stream. Test a stalled output pipe, ordered recovery, the queue
 limit, and a new announcement after interruption.
 
+When several tasks change while an announcement is being submitted, keep
+the pending outcomes available. After the speech transport accepts one
+announcement, check for the next eligible item without requiring another
+keypress or poll. Keep the microphone closed and continue to give active
+capture priority. A rejected speech submission leaves the local outcome
+available for the next trigger. Exercise this with parallel completions
+and a remote terminal event in the same burst.
+
 ## Remote watch acceptance design
 
 The monitor stores connection, scope, and task identities independently of
@@ -651,6 +659,21 @@ began. Capture stayed open, the second task returned ready, and release
 left the mic off. The keyboard and audio devices in this run were simulated.
 This verifies interruption through the managed voice path. A physical
 listening check is still required to judge clarity on the operator's devices.
+
+### Concurrent announcement acceptance
+
+The Linux candidate with SHA-256
+`45708bb060e053178dc59384ae6fbce2f00cb7a017459f6b78894fa5ca9c0db6`
+passed the offline verifier. Through the packaged settings gateway, two
+loopback watches completed on the same reconciliation. Both terminal
+notices were accepted by the managed speech transport in order without
+another shortcut press or poll. Audible PCM reached the simulated speaker
+with the microphone gate closed.
+
+The controller regressions also cover two parallel local completions
+and a remote outcome arriving during one submission, and retention of a
+completion after a rejected speech request. The packaged check used
+simulated services and audio devices.
 
 ### Disconnect and credential cleanup acceptance
 
