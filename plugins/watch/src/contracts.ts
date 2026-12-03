@@ -10,21 +10,27 @@ export interface WatchRequest {
   id: string;
   kind: 'question' | 'review';
   text: string;
-  review?: { id: string; baseline: string };
+  canAnswer?: boolean;
+  review?: { kind: 'architecture' | 'objective'; id: string; baseline: string };
 }
 
 export interface WatchSnapshot {
   label: string;
   state: 'running' | 'waiting' | WatchOutcome;
   request?: WatchRequest;
+  execution?: string;
 }
+
+export interface TimelinePoint { cursor: string; sequence: string }
 
 export interface WatchAdapter {
   readonly source: string;
   readonly scope: string;
   read(id: string, signal: AbortSignal): Promise<WatchSnapshot>;
   follow?(id: string, hint: () => void, signal: AbortSignal): Promise<void>;
-  answer?(id: string, request: string, text: string, signal: AbortSignal): Promise<WatchSnapshot>;
+  timeline?(execution: string, cursor: string | undefined, receive: (point: TimelinePoint) => void, signal: AbortSignal): Promise<void>;
+  answer?(id: string, request: string, text: string, signal: AbortSignal, operation: string): Promise<WatchSnapshot>;
+  reviewLink?(id: string, request: WatchRequest, signal: AbortSignal): Promise<string>;
 }
 
 export interface WatchStatus {
@@ -41,6 +47,7 @@ export interface WatchNotice {
   kind: WatchRequest['kind'] | WatchOutcome;
   text?: string;
   replyToken?: string;
+  reviewToken?: string;
 }
 
 export type WatchReplyResult = 'queued' | 'stale' | 'unavailable' | 'uncertain' | 'uncertain-open' | 'uncertain-moved';

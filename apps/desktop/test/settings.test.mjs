@@ -5,6 +5,28 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { SettingsStore } from '../dist/plugins/desktop/src/settings.js';
 import { serveSettings } from '../dist/plugins/desktop/src/settings-server.js';
+import { DesktopAccount } from '../dist/plugins/desktop/src/account.js';
+
+test('managed sign-in exposes its pending link when the browser launch fails', async () => {
+  const url = 'https://auth.openai.com/authorize?state=login-fixture';
+  let account = null;
+  const server = { signal: new AbortController().signal, onNotification: () => () => {},
+    async request(method) {
+      if (method === 'account/login/start') return { type: 'chatgpt', authUrl: url, loginId: 'login-fixture' };
+      return { account };
+    },
+  };
+  const desktop = new DesktopAccount(server, () => {}, async () => { throw new Error('browser unavailable'); });
+  await desktop.signIn();
+  assert.equal(desktop.status, 'Finish sign-in in your browser');
+  assert.equal(desktop.loginUrl, url);
+  assert.equal(desktop.managed, false);
+  account = { type: 'chatgpt' };
+  await desktop.refresh();
+  assert.equal(desktop.status, 'Signed in');
+  assert.equal(desktop.loginUrl, undefined);
+  desktop.close();
+});
 
 test('local settings need their browser credential and same-origin writes', async (context) => {
   const directory = await mkdtemp(join(tmpdir(), 'assistant-desktop-settings-'));

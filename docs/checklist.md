@@ -45,7 +45,8 @@ applicable acceptance cases before implementing the behavior.
 | P4.3 | Passed | Local image `sha256:c14be3375c9922ac10c574ac47c340abc90d1c3f9bfe4cd8261d8622424d2b71` | Docker Compose v5.6.0, December 3, 2026 | Ran two profiles through the actual Compose gateway with a scripted App Server; verified named volume persistence, a matching answer and image identity after restart. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
 | P4.4 | Passed | `@fractalsynapse/agent@0.1.0` candidate, Platfolio `60d4564`, ArcNexus `ca3070f` | Isolated downstream environments with pinned Cordis, December 3, 2026 | Installed with strict peers. Exercised the Platfolio runner/kernel and ArcNexus harness at their actual entry points with scoped fixtures. | [Downstream results](foundation-evidence.md#downstream-results) |
 | P3.1, P5.1, P5.3 | Partial | Linux candidate `sha256:cb8f208ba8b66077565dbd272bba3bb121d78d0e09cfe7775c52e777febb8099` | Protocol fixtures and Debian 13, December 3, 2026 | Exercised exact ArcNexus receipt hints, reconnect reconciliation, scoped ordinary-gate replies, and ambiguous write recovery with replay suppression. Deployed service and hardware acceptance remain open. | [ArcNexus receipt and reply candidate](desktop.md#arcnexus-receipt-and-reply-candidate) |
-| P6.3 | Partial | `@fractalsynapse/agent@0.1.0` candidate | Clean npm workspace, December 3, 2026 | Installed the packed candidate and ran the TypeScript consumer. Registry publication awaits a publishing sign-in. | [Downstream results](foundation-evidence.md#downstream-results) |
+| P3.1, P3.4, P5.2–P5.4 | Partial | Linux candidate `sha256:a66cc3f0a2648c092fef3946fee8ce4d5da87fd6671bde827595505a66f11f4d` and Platfolio `codex/support-exact-question` | Protocol fixtures, isolated Platfolio gateway, Debian 13, and Postgres 18.7, December 3, 2026 | Verified timeline cursors and the review URL at the gateway. The Platfolio guard rejected a racing change and replayed the accepted reply in both supported stores. Live combined acceptance remains open. | [Connector completion candidate](desktop.md#connector-completion-candidate) |
+| P6.3 | Passed | `@fractalsynapse/agent@0.1.0`, source `b43bcb7613b9d1eb2e7652fd4a2cd734a81811e9` | Public npm and clean consumer, December 3, 2026 | Verified the registry integrity against the reviewed tarball and installed without registry credentials. The strict TypeScript consumer processed versioned work. | [npm release](foundation-evidence.md#npm-010-release) |
 | P6.4 | Passed | `worker-v0.1.0`, GHCR digest `sha256:5253525d76da808d759b71746d07dc8f7ccd469bdbaddcf3d58a8bb72cfaa01c` | GitHub Actions and authenticated GHCR, December 3, 2026 | Published from the merged revision and pulled the digest. The two-profile Compose acceptance passed on the pulled bytes. | [Release workflow](https://github.com/fractalsynapse/assistant/actions/runs/47123435381) |
 
 ## Phase 0. Baseline and qualification
@@ -216,7 +217,7 @@ applicable acceptance cases before implementing the behavior.
   desktop install and permissions guidance, troubleshooting, rollback or
   recovery instructions, release notes, and evidence from the architecture
   index. Verify sample settings and links against the candidate.
-- [ ] **P6.3. Publish and install npm.** With maintainer authorization,
+- [x] **P6.3. Publish and install npm.** With maintainer authorization,
   publish the reviewed package version. Verify registry availability and
   install and run it from a clean workspace by its published version.
   Record the source revision and package identity.

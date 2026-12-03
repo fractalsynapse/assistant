@@ -9,7 +9,7 @@ interface WatchOptions {
   failed?(error: unknown): void;
 }
 
-interface ReplyTarget {
+interface InputTarget {
   token: string;
   watch: StoredWatch;
   request: WatchRequest;
@@ -20,6 +20,7 @@ export class WatchMonitor {
   readonly #current = new Map<string, WatchSnapshot>();
   readonly #pending = new Map<string, Promise<void>>();
   readonly #feeds = new Map<string, WatchSubscription>();
+  readonly #timelines = new Map<string, { execution: string; subscription: WatchSubscription }>();
   #session: AbortController | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #closed = false;
@@ -50,15 +51,31 @@ export class WatchMonitor {
   get notice(): WatchNotice | undefined {
     if (!this.#session) return;
     const selected = this.reply?.token;
+    const review = this.review?.token;
     for (const watch of this.store.list()) {
       const notice = this.#notice(watch);
-      if (notice && (!notice.replyToken || notice.replyToken === selected) && !this.store.acknowledged(notice.key)) return notice;
+      if (notice && (!notice.replyToken || notice.replyToken === selected) && (!notice.reviewToken || notice.reviewToken === review) &&
+          !this.store.acknowledged(notice.key)) return notice;
     }
   }
 
   get reply(): { token: string; text: string; source: string } | undefined {
     const target = this.#replyTarget();
     if (target) return { token: target.token, text: target.request.text, source: target.adapter.source };
+  }
+
+  get review(): { token: string; source: string } | undefined {
+    const target = this.#reviewTarget();
+    if (target) return { token: target.token, source: target.adapter.source };
+  }
+
+  async reviewLink(token: string): Promise<string | undefined> {
+    const target = this.#reviewTarget();
+    const signal = this.#session?.signal;
+    if (!target || target.token !== token || !signal) return;
+    const { adapter, watch, request } = target;
+    const url = await adapter.reviewLink!(watch.identity.id, request, signal);
+    if (!signal.aborted && this.#adapter(watch.identity) === adapter && this.review?.token === token) return url;
   }
 
   async answer(token: string, text: string): Promise<WatchReplyResult> {
@@ -68,14 +85,16 @@ export class WatchMonitor {
     const { adapter, watch, request } = target;
     const current = await this.#readReply(target, signal);
     if (!current || signal.aborted || this.#adapter(watch.identity) !== adapter) return 'unavailable';
-    if (current.state !== 'waiting' || current.request?.kind !== 'question' ||
+    if (current.state !== 'waiting' || current.request?.kind !== 'question' || current.request.canAnswer === false ||
         current.request.id !== request.id || current.request.text !== request.text) {
       return 'stale';
     }
     if (this.store.replied(watch.key, request.id)) return 'uncertain-open';
-    if (this.reply?.token !== token || !this.store.reserveReply(watch.key, request.id)) return 'stale';
+    if (this.reply?.token !== token) return 'stale';
+    const operation = this.store.reserveReply(watch.key, request.id);
+    if (!operation) return 'stale';
     try {
-      const queued = await adapter.answer!(watch.identity.id, request.id, text.trim(), signal);
+      const queued = await adapter.answer!(watch.identity.id, request.id, text.trim(), signal, operation);
       if (!signal.aborted && this.#adapter(watch.identity) === adapter) {
         this.store.settleReply(watch.key, request.id, 'queued');
         this.#observe(watch, queued);
@@ -109,12 +128,14 @@ export class WatchMonitor {
     this.#current.clear();
     this.#pending.clear();
     for (const key of this.#feeds.keys()) this.#stopFeed(key);
+    for (const key of this.#timelines.keys()) this.#stopTimeline(key);
   }
 
   disconnect(connection: string): void {
     for (const { key, identity } of this.store.list()) {
       if (identity.connection !== connection) continue;
       this.#stopFeed(key);
+      this.#stopTimeline(key);
       this.#current.delete(key);
     }
   }
@@ -142,16 +163,37 @@ export class WatchMonitor {
     if (this.#feeds.has(watch.key)) return;
     const adapter = this.#adapter(watch.identity);
     if (!adapter?.follow) return;
-    const feed = new WatchSubscription(watch.identity.id, adapter.follow.bind(adapter), async (signal) => {
+    this.#feeds.set(watch.key, this.#subscribe(watch, watch.identity.id, adapter.follow.bind(adapter)));
+  }
+
+  #subscribe(watch: StoredWatch, id: string, follow: NonNullable<WatchAdapter['follow']>): WatchSubscription {
+    return new WatchSubscription(id, follow, async (signal) => {
       await this.#read(watch, signal);
       if (!signal.aborted || this.#session) this.options.changed?.();
     }, (error) => this.options.failed?.(error), this.options.reconnectMs ?? 2000);
-    this.#feeds.set(watch.key, feed);
+  }
+
+  #trackTimeline(watch: StoredWatch, execution: string | undefined): void {
+    const { key, identity } = watch;
+    if (this.#timelines.get(key)?.execution === execution) return;
+    this.#stopTimeline(key);
+    const adapter = this.#adapter(identity);
+    if (!execution || !adapter?.timeline) return;
+    const subscription = this.#subscribe(watch, execution, (selected, hint, signal) =>
+      adapter.timeline!(selected, this.store.cursor(key, selected), (point) => {
+        if (!signal.aborted && this.#adapter(identity) === adapter && this.store.advance(key, selected, point)) hint();
+      }, signal));
+    this.#timelines.set(key, { execution, subscription });
   }
 
   #stopFeed(key: string): void {
     this.#feeds.get(key)?.close();
     this.#feeds.delete(key);
+  }
+
+  #stopTimeline(key: string): void {
+    this.#timelines.get(key)?.subscription.close();
+    this.#timelines.delete(key);
   }
 
   close(): void {
@@ -175,23 +217,37 @@ export class WatchMonitor {
     const { id, kind, text } = snapshot.request;
     if (this.store.replied(key, id)) return;
     const notice = { key: JSON.stringify([key, kind, id]), source: adapter.source, label: snapshot.label, kind, text };
-    return kind === 'question' && adapter.answer ? { ...notice, replyToken: replyToken(key, id) } : notice;
+    if (kind === 'question' && adapter.answer && snapshot.request.canAnswer !== false) return { ...notice, replyToken: replyToken(key, id) };
+    if (kind === 'review' && adapter.reviewLink && snapshot.request.review) return { ...notice, reviewToken: reviewToken(key, snapshot.request) };
+    return notice;
   }
 
-  #replyTarget(token?: string): ReplyTarget | undefined {
+  #replyTarget(token?: string): InputTarget | undefined {
     if (!this.#session) return;
     for (const watch of this.store.list()) {
       const adapter = this.#adapter(watch.identity);
       const current = this.#current.get(watch.key);
       const request = current?.request;
-      if (watch.terminal || !adapter?.answer || current?.state !== 'waiting' || request?.kind !== 'question') continue;
+      if (watch.terminal || !adapter?.answer || current?.state !== 'waiting' ||
+          request?.kind !== 'question' || request.canAnswer === false) continue;
       const candidate = replyToken(watch.key, request.id);
       if (token !== undefined ? token !== candidate : this.store.replied(watch.key, request.id)) continue;
       return { token: candidate, watch, request, adapter };
     }
   }
 
-  async #readReply({ watch, adapter }: ReplyTarget, signal: AbortSignal): Promise<WatchSnapshot | undefined> {
+  #reviewTarget(): InputTarget | undefined {
+    if (!this.#session) return;
+    for (const watch of this.store.list()) {
+      const adapter = this.#adapter(watch.identity);
+      const request = this.#current.get(watch.key)?.request;
+      if (!watch.terminal && adapter?.reviewLink && request?.review) {
+        return { token: reviewToken(watch.key, request), watch, request, adapter };
+      }
+    }
+  }
+
+  async #readReply({ watch, adapter }: InputTarget, signal: AbortSignal): Promise<WatchSnapshot | undefined> {
     let snapshot: WatchSnapshot;
     try {
       snapshot = await adapter.read(watch.identity.id, signal);
@@ -225,22 +281,34 @@ export class WatchMonitor {
     try {
       state = await adapter.read(identity.id, signal);
     } catch {
-      if (!signal.aborted && this.#adapter(identity) === adapter) this.#current.delete(key);
+      if (!signal.aborted && this.#adapter(identity) === adapter) {
+        this.#current.delete(key);
+        this.#stopTimeline(key);
+      }
       return;
     }
     if (signal.aborted || this.#adapter(identity) !== adapter) return;
     this.#observe(watch, state);
   }
 
-  #observe({ key }: StoredWatch, state: WatchSnapshot): void {
+  #observe(watch: StoredWatch, state: WatchSnapshot): void {
+    const { key } = watch;
     if (state.state === 'completed' || state.state === 'failed') {
       this.store.finish(key, state.label, state.state);
       this.#current.delete(key);
       this.#stopFeed(key);
-    } else this.#current.set(key, state);
+      this.#stopTimeline(key);
+    } else {
+      this.#current.set(key, state);
+      this.#trackTimeline(watch, state.execution);
+    }
   }
 }
 
 function replyToken(watch: string, request: string): string {
   return 'watch:' + JSON.stringify([watch, request]);
+}
+
+function reviewToken(watch: string, request: WatchRequest): string {
+  return 'review:' + JSON.stringify([watch, request.id, request.review?.id, request.review?.baseline]);
 }

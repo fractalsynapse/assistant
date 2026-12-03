@@ -78,6 +78,7 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
     greeting: () => settings.current.greeting,
     microphone: (state) => { current.microphone = state; },
     failure(error) { current.voice = 'Unavailable'; report(error); },
+    openReview: openBrowser,
   }, watches);
   controller = voiceControl;
   context.effect(() => async () => { await voiceControl.pause(); await voice.dispose(); });
@@ -87,7 +88,10 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
   context.effect(() => unwatch);
   let previous = settings.current;
   const page = await serveSettings(settings, {
-    status: () => ({ ...current, voice: playing ? 'Speaking' : current.voice, account: account.status }),
+    status: () => ({
+      ...current, voice: playing ? 'Speaking' : current.voice, account: account.status,
+      ...(account.loginUrl ? { loginUrl: account.loginUrl } : {}),
+    }),
     change(next) {
       if (next.button !== previous.button) mouse.release();
       if (next.paused) watches.pause();

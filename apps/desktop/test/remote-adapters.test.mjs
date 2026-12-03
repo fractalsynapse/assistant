@@ -6,6 +6,20 @@ import { PlatfolioWatch } from '../dist/plugins/watch/src/platfolio.js';
 const id = '719893e0-90f6-4d69-af00-04281832eba9';
 const signal = new AbortController().signal;
 
+function mcpFixture(init, tool) {
+  if (init.method === 'GET') return new Response(null, { status: 405 });
+  const request = JSON.parse(init.body);
+  const reply = (result) => Response.json({ jsonrpc: '2.0', id: request.id, result });
+  switch (request.method) {
+    case 'initialize': return reply({
+      protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' },
+    });
+    case 'notifications/initialized': return new Response(null, { status: 202 });
+    case 'tools/call': return reply({ content: [], structuredContent: tool(request.params) });
+    default: assert.fail(request.method);
+  }
+}
+
 test('ArcNexus uses scoped MCP and distinguishes a native review from a question', async () => {
   const endpoint = 'https://mcp.arc.example/projects/blue/mcp';
   let receipt = { id, request: { command: 'task_run' }, state: 'waiting',
@@ -16,18 +30,7 @@ test('ArcNexus uses scoped MCP and distinguishes a native review from a question
       assert.equal(String(url), endpoint);
       assert.equal(init.redirect, 'error');
       assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-operator');
-      if (init.method === 'GET') return new Response(null, { status: 405 });
-      const request = JSON.parse(init.body);
-      switch (request.method) {
-        case 'initialize': return Response.json({ jsonrpc: '2.0', id: request.id, result: {
-          protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'fixture', version: '1' },
-        } });
-        case 'notifications/initialized': return new Response(null, { status: 202 });
-        case 'tools/call':
-          calls.push(request.params);
-          return Response.json({ jsonrpc: '2.0', id: request.id, result: { content: [], structuredContent: receipt } });
-        default: assert.fail(request.method);
-      }
+      return mcpFixture(init, (params) => { calls.push(params); return receipt; });
     },
   });
   const question = await connector.read(id, signal);
@@ -35,7 +38,7 @@ test('ArcNexus uses scoped MCP and distinguishes a native review from a question
   assert.deepEqual(question.request, { kind: 'question', id: 'ask-1', text: 'Which region?' });
   receipt = { ...receipt, gate: { ...receipt.gate, review: { kind: 'architecture', id: 'proposal-2', baseline: 'revision-3' } } };
   assert.deepEqual((await connector.read(id, signal)).request, {
-    kind: 'review', id: 'ask-1', text: 'Which region?', review: { id: 'proposal-2', baseline: 'revision-3' },
+    kind: 'review', id: 'ask-1', text: 'Which region?', review: { kind: 'architecture', id: 'proposal-2', baseline: 'revision-3' },
   });
   assert.deepEqual(calls, Array(2).fill({ name: 'read_workflow', arguments: { id } }));
   receipt = { ...receipt, state: 'queued', gate: { id: 'ask-1', question: 'Which region?' } };
@@ -66,6 +69,62 @@ test('ArcNexus receipt feed validates scope and exact receipt hints', async () =
   assert.equal(hints, 1);
 });
 
+test('ArcNexus resumes a scoped execution cursor and falls back to the MCP timeline read', async () => {
+  const execution = 'execution-one';
+  const cursor = (sequence, project = 'blue') => Buffer.from(JSON.stringify({ project, execution, sequence })).toString('base64url');
+  const observations = [];
+  let streaming = true;
+  const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'key', {
+    feedOrigin: 'https://api.arc.example',
+    async fetch(url, init) {
+      if (String(url).startsWith('https://api.arc.example')) {
+        assert.equal(String(url), 'https://api.arc.example/projects/blue/executions/execution-one/events');
+        assert.equal(init.headers['last-event-id'], cursor(streaming ? '4' : '5'));
+        if (!streaming) return new Response(null, { status: 406 });
+        const frame = (token) => `id: ${token}\nevent: observation\ndata: {"sequence":"5"}\n\n`;
+        return new Response(frame(cursor('5', 'another-project')) + frame(cursor('5')), { headers: { 'content-type': 'text/event-stream' } });
+      }
+      return mcpFixture(init, (params) => {
+        assert.deepEqual(params, { name: 'read_execution_timeline', arguments: {
+          execution, after: { project: 'blue', execution, sequence: '5' },
+        } });
+        return { through: { project: 'blue', execution, sequence: '6' }, events: [{ sequence: '6' }] };
+      });
+    },
+  });
+  const receive = (point) => observations.push(point);
+  await connector.timeline(execution, cursor('4'), receive, signal);
+  streaming = false;
+  await connector.timeline(execution, cursor('5'), receive, signal);
+  assert.deepEqual(observations, [
+    { cursor: cursor('5'), sequence: '5' }, { cursor: cursor('6'), sequence: '6' },
+  ]);
+});
+
+test('ArcNexus revalidates the exact native review before opening a scoped browser URL', async () => {
+  const gate = { id: 'gate-1', question: 'Review the spec', review: { kind: 'architecture', id: 'proposal-2', baseline: 'revision-3' } };
+  let proposal = { id: 'proposal-2', baseline: 'revision-3' };
+  const tools = [];
+  const connector = new ArcNexusWatch('https://mcp.arc.example', 'blue', async () => 'key', {
+    webOrigin: 'https://app.arc.example',
+    async fetch(_url, init) {
+      return mcpFixture(init, (params) => {
+        tools.push(params);
+        return params.name === 'read_workflow' ? {
+          id, request: { command: 'architecture_update' }, gate, state: 'waiting', execution: 'execution-1',
+        } : proposal;
+      });
+    },
+  });
+  const review = (await connector.read(id, signal)).request;
+  assert.equal(await connector.reviewLink(id, review, signal), 'https://app.arc.example/architect/?project=blue&receipt=' + id);
+  assert.deepEqual(tools.at(-1), { name: 'read_architecture_proposal', arguments: { execution: 'execution-1', proposal: 'proposal-2' } });
+  proposal = { ...proposal, baseline: 'changed' };
+  await assert.rejects(connector.reviewLink(id, review, signal), /baseline/);
+  gate.id = 'replacement';
+  await assert.rejects(connector.reviewLink(id, review, signal), /no longer current/);
+});
+
 test('Platfolio reads only the reporter conversation on the configured site', async () => {
   const site = 'https://spoke.example';
   let active = { id, type: 'issue', site, status: 'needs-clarification', history: [
@@ -82,10 +141,39 @@ test('Platfolio reads only the reporter conversation on the configured site', as
       assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-reporter');
       return expired ? new Response(null, { status: 401 }) : Response.json([active]);
     });
-  assert.deepEqual((await connector.read(id, signal)).request, { kind: 'question', id: 'current', text: 'Where?' });
+  assert.deepEqual((await connector.read(id, signal)).request, { kind: 'question', id: 'current', text: 'Where?', canAnswer: false });
   active = { ...active, site: 'https://other-spoke.example' };
   await assert.rejects(connector.read(id, signal), /exact report/);
   expired = true;
   await assert.rejects(connector.read(id, signal), /401/);
   assert.throws(() => new PlatfolioWatch('http://hub.example', site, async () => ''), /HTTPS/);
+});
+
+test('Platfolio sends a guarded reply only to a compatible spoke and verifies a lost receipt', async () => {
+  const site = 'https://spoke.example';
+  const gate = 'fcb54f59-8e69-4ac5-8b06-c133c58edcd3';
+  const operation = 'e1947f53-9197-495e-ab33-3a17df371b8c';
+  const history = [{ id: gate, by: 'maintainer', status: 'needs-clarification', message: 'Which region?' }];
+  let report = { id, site, status: 'needs-clarification', history };
+  let guarded = false;
+  let writes = 0;
+  const connector = new PlatfolioWatch('https://spoke-api.example', site, async () => 'key', async (url, init) => {
+    if (init.method === 'GET') return Response.json([report], {
+      headers: guarded ? { 'X-Platfolio-Support-Reply-Guard': 'question-id-v1' } : {},
+    });
+    writes++;
+    assert.equal(String(url), 'https://spoke-api.example/api/v1/support/reports/' + id + '/reply');
+    assert.deepEqual(JSON.parse(init.body), { expectedQuestionId: gate, id: operation, message: 'west' });
+    report = { ...report, status: 'under-review', history: [...history, {
+      id: operation, by: 'submitter', status: 'under-review', message: 'west',
+    }] };
+    throw new Error('response lost after commit');
+  });
+  assert.equal((await connector.read(id, signal)).request.canAnswer, false);
+  await assert.rejects(connector.answer(id, gate, 'west', signal, operation), /guard/);
+  assert.equal(writes, 0);
+  guarded = true;
+  assert.equal((await connector.read(id, signal)).request.canAnswer, true);
+  assert.equal((await connector.answer(id, gate, 'west', signal, operation)).state, 'running');
+  assert.equal(writes, 1);
 });

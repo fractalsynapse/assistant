@@ -133,6 +133,42 @@ test('receipt hints reconcile on their own and reconnect after the feed drops', 
   assert.equal(sessions.length, 2);
 });
 
+test('the timeline resumes only the exact execution and ignores older cursors after restart', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-timeline-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'watches.sqlite');
+  let execution = 'one';
+  const sessions = [];
+  const adapter = { source: 'ArcNexus', scope: arc.scope,
+    async read() { return { label: 'Build', state: 'running', execution }; },
+    timeline(id, after, observe, signal) {
+      sessions.push({ id, after, observe, signal });
+      return new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+    },
+  };
+  const adapters = new Map([[arc.connection, adapter]]);
+  const first = new WatchMonitor(new WatchStore(path), adapters);
+  t.after(() => first.close());
+  first.add(arc);
+  await first.resume();
+  assert.equal(sessions[0].after, undefined);
+  sessions[0].observe({ sequence: '10', cursor: 'latest' });
+  sessions[0].observe({ sequence: '9', cursor: 'older' });
+  first.close();
+  assert.equal(sessions[0].signal.aborted, true);
+  const recovered = new WatchMonitor(new WatchStore(path), adapters);
+  t.after(() => recovered.close());
+  await recovered.resume();
+  assert.equal(sessions[1].id, 'one');
+  assert.equal(sessions[1].after, 'latest');
+  execution = 'two';
+  await recovered.reconcile();
+  assert.equal(sessions[1].signal.aborted, true);
+  assert.equal(sessions[2].id, 'two');
+  assert.equal(sessions[2].after, undefined);
+  assert.equal(recovered.notice, undefined);
+});
+
 test('ordinary replies revalidate the exact gate and survive an ambiguous response without replay', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'assistant-watch-replies-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

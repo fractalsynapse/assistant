@@ -16,18 +16,22 @@ interface VoiceActions {
   greeting(): boolean;
   microphone(state: string): void;
   failure(error: Error): void;
+  openReview?(url: string): Promise<void>;
 }
 
 interface VoiceWatches {
   readonly notice: WatchNotice | undefined;
   readonly reply: { token: string; text: string; source: string } | undefined;
+  readonly review: { token: string; source: string } | undefined;
   list(): readonly WatchStatus[];
   acknowledge(key: string): boolean;
   answer(token: string, text: string): Promise<WatchReplyResult>;
+  reviewLink(token: string): Promise<string | undefined>;
 }
 
 interface Utterance {
   token: string | undefined;
+  reviewToken: string | undefined;
   parts: string[];
   spoken: boolean;
   released: boolean;
@@ -55,7 +59,8 @@ export class VoiceController {
   press(): void {
     if (this.#input || !this.state.enabled()) return;
     const input: Utterance = {
-      token: this.#questionToken(), parts: [], spoken: false, released: false, ready: false,
+      token: this.#questionToken(), reviewToken: this.watches?.review?.token,
+      parts: [], spoken: false, released: false, ready: false,
     };
     this.#input = input;
     this.voice.hold(true);
@@ -122,7 +127,7 @@ export class VoiceController {
       if (this.#input !== input) return;
       const text = input.parts.join(' ');
       this.#clear(input);
-      void this.#route(text, input.token).catch((error) => this.#error(error)).finally(() => this.#announce());
+      void this.#route(text, input.token, input.reviewToken).catch((error) => this.#error(error)).finally(() => this.#announce());
     }, input.parts.length ? 750 : 5500);
   }
 
@@ -137,7 +142,7 @@ export class VoiceController {
     this.state.microphone('Off');
   }
 
-  async #route(text: string, token?: string): Promise<void> {
+  async #route(text: string, token?: string, reviewToken?: string): Promise<void> {
     if (!text || !this.state.enabled()) return;
     if (/^(?:what(?:['’]s| is) running|list (?:my )?tasks|task status)[?.!]*$/i.test(text)) {
       const running = this.tasks.list().filter((task) => task.status === 'running' || task.status === 'waiting');
@@ -163,6 +168,7 @@ export class VoiceController {
       this.#announced = undefined;
       return;
     }
+    if (/^(?:please )?open (?:the |my )?review[?.!]*$/i.test(text)) return this.#openReview(reviewToken);
     if (token?.startsWith('watch:')) return this.#answerRemote(token, text);
     if (token) {
       if (!this.tasks.answer(token, text)) {
@@ -215,7 +221,7 @@ export class VoiceController {
   async #announceWatch(notice: WatchNotice): Promise<void> {
     const action = {
       question: ' needs your input. Open the platform to reply.',
-      review: ' has a review waiting in the platform.',
+      review: ' has a review waiting in the platform.' + (notice.reviewToken ? ' Say open the review to view it.' : ''),
       completed: ' finished.',
       failed: ' could not finish.',
     }[notice.kind];
@@ -249,16 +255,31 @@ export class VoiceController {
   async #answerRemote(token: string, text: string): Promise<void> {
     const answer = /^(?:please )?answer[,:]?\s+(.+)$/is.exec(text)?.[1];
     if (!answer) return this.voice.speak('Say answer, then your reply, or ask to repeat the question.');
+    const source = this.watches?.reply?.source ?? 'The service';
     const result = this.#questionToken() === token ? await this.watches?.answer(token, answer) : 'stale';
     const response = {
-      queued: 'ArcNexus queued your reply.',
+      queued: source + ' queued your reply.',
       stale: 'That question is no longer current.',
       unavailable: 'I could not check the current question.',
-      uncertain: 'I could not confirm delivery. Check the exact workflow in ArcNexus.',
-      'uncertain-open': 'I could not confirm delivery. The question still appeared open in ArcNexus.',
-      'uncertain-moved': 'I could not confirm delivery. ArcNexus has moved on from that question.',
+      uncertain: 'I could not confirm delivery. Check the task in ' + source + '.',
+      'uncertain-open': 'I could not confirm delivery. The question still appeared open in ' + source + '.',
+      'uncertain-moved': 'I could not confirm delivery. ' + source + ' has moved on from that question.',
     }[result ?? 'unavailable'];
     await this.voice.speak(response, () => !this.#input && this.state.enabled());
+  }
+
+  async #openReview(token?: string): Promise<void> {
+    if (!token || !this.state.openReview) return this.voice.speak('There is no review I can open.');
+    try {
+      const link = await this.watches?.reviewLink(token);
+      if (link && this.state.enabled() && !this.#input) {
+        await this.state.openReview(link);
+        return this.voice.speak('I opened the review.', () => !this.#input && this.state.enabled());
+      }
+    } catch {
+      // Leave the native page closed when the review or browser is unavailable.
+    }
+    if (this.state.enabled() && !this.#input) await this.voice.speak('I could not open the captured review.');
   }
 
   #canGreet(input: Utterance): boolean {
