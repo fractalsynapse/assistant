@@ -177,6 +177,22 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   arc = { ...arc, state: 'waiting', gate: { id: 'review', question: 'Review the objective',
     review: { kind: 'objective', id: 'objective', revision: 'revision-1', drafts: [] } } };
   await watch.resume();
+  await delay(0);
+  const originalReview = watch.review.token;
+  assert.match(spoken.at(-1), /ArcNexus .* has a review waiting/);
+  const beforeRevision = spoken.length;
+  controller.press();
+  arc = { ...arc, gate: { ...arc.gate, review: { ...arc.gate.review, revision: 'revision-2' } } };
+  await watch.resume();
+  controller.transcript('open the review', 'final');
+  controller.release();
+  await delay(820);
+  assert.deepEqual(opened, []);
+  assert.deepEqual(spoken.slice(beforeRevision), [
+    'I could not open the captured review.',
+    'ArcNexus Run 719893e0 has a review waiting in the platform. Say open the review to view it.',
+  ]);
+  assert.notEqual(watch.review.token, originalReview);
   await talk('open the review');
   assert.deepEqual(opened, ['https://app.example/plan/?project=demo&receipt=' + receipt]);
   assert.deepEqual(writes, ['arc', 'plat']);
@@ -186,6 +202,7 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   await restored.use(watchPlugin, fixture);
   try {
     await restored.desktopWatches.resume();
+    assert.equal(restored.desktopWatches.notice, undefined);
     assert.deepEqual(restored.desktopWatches.list().map(({ identity }) => identity.id), [receipt, report]);
     assert.deepEqual(writes, ['arc', 'plat']);
     assert.equal(reportReads, verifiedReportReads);

@@ -227,6 +227,8 @@ are separate release increments.
   Bind the utterance to the selected task, request, and the announced
   question wording when capture begins. A wording change on the same gate
   expires that offer and makes the updated question eligible to speak.
+  Structured review announcements also bind to the proposal or objective
+  revision so a replacement can be announced under the same gate.
   Validate against the latest remote state before submitting. A hold pauses
   its own workflow or turn. Other workflows and the voice interface stay
   available. Account and permission checks belong to the connector and host.

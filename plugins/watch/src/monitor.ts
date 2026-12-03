@@ -301,10 +301,11 @@ export class WatchMonitor {
     if (!snapshot?.request) return;
     const { id, kind, text } = snapshot.request;
     if (this.store.replied(key, id)) return;
-    const token = kind === 'question' ? replyToken(key, snapshot.request) : undefined;
-    const notice = { key: token ?? JSON.stringify([key, kind, id]), source: adapter.source, label: snapshot.label, kind, text };
-    if (token && adapter.answer && snapshot.request.canAnswer !== false) return { ...notice, replyToken: token };
-    if (kind === 'review' && adapter.reviewLink && snapshot.request.review) return { ...notice, reviewToken: reviewToken(key, snapshot.request) };
+    const reply = kind === 'question' ? replyToken(key, snapshot.request) : undefined;
+    const review = kind === 'review' && snapshot.request.review ? reviewToken(key, snapshot.request) : undefined;
+    const notice = { key: reply ?? review ?? JSON.stringify([key, kind, id]), source: adapter.source, label: snapshot.label, kind, text };
+    if (reply && adapter.answer && snapshot.request.canAnswer !== false) return { ...notice, replyToken: reply };
+    if (review && adapter.reviewLink) return { ...notice, reviewToken: review };
     return notice;
   }
 
@@ -429,5 +430,5 @@ function replyToken(watch: string, request: WatchRequest): string {
 }
 
 function reviewToken(watch: string, request: WatchRequest): string {
-  return 'review:' + JSON.stringify([watch, request.id, request.review?.id, request.review?.baseline]);
+  return 'review:' + JSON.stringify([watch, request.id, request.review?.kind, request.review?.id, request.review?.baseline]);
 }

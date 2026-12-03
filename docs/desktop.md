@@ -513,6 +513,42 @@ review and records the decision. Keep the browser URL free of credentials.
 The native page reads the current review for that receipt, so qualification
 must also exercise what the browser shows if its gate changes after launch.
 
+Exercise a replacement proposal or objective revision under the same gate
+after the first notice has been acknowledged. Announce the replacement with
+capture closed, reject the old review token, and open only the current link
+on a new explicit request. Restart should suppress the acknowledged revision.
+
+#### Replacement review and native browser rehearsal
+
+On December 3, 2026, the desktop settings and voice gateway regression
+reproduced a missed objective review notice when its revision changed
+under the same gate. The fixed gateway rejected a handoff started before
+the replacement and announced the revised review with capture closed.
+It suppressed the acknowledged revision on restart. Active reviews from an
+older local database may be announced once after upgrading because their
+old acknowledgments identified only the gate.
+
+Packaged executable
+`c5535217bf204e690a8da2b3266419286621f96a92017512020baaf613fc48e1`
+repeated the replacement with a loopback operator endpoint, an isolated
+keyring, and managed Codex voice with simulated audio. It spoke both
+objective revisions, sent the explicit voice handoff to the expected
+project and receipt through the browser launcher, and suppressed the
+second notice after restart. The fixture received only MCP reads.
+
+A separate Chrome 158.0.8127.36 check ran the actual ArcNexus Web build from
+`ca3070ffe586dc52513258b941bef409d7073443` on Node.js 22.23.5, with
+fixture API responses. The Assistant adapter supplied the Architect URL.
+The native page opened the linked proposal even with a different current
+workflow. A receipt event replaced the open gate. The original dialog
+closed, and the replacement's native approval sent only its exact receipt,
+gate, proposal, and baseline to the fixture. The four existing Architect
+browser tests also passed. Reproduce the handoff by serving two waiting
+receipts, returning the sibling from the current-command feed, following
+the linked receipt and execution timeline, and publishing a higher receipt
+version with the replacement proposal. Live authentication and handoff
+qualification remain open.
+
 ### Execution timeline replay
 
 Bind a timeline to the execution named by the current ArcNexus receipt.
