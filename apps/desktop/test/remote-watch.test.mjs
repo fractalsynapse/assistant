@@ -143,6 +143,7 @@ test('periodic reads pause, abort stale requests and resume with a fresh read', 
   await waitFor(() => pending);
   const old = pending;
   monitor.pause();
+  assert.equal(monitor.list()[0].status, 'paused');
   assert.equal(old.signal.aborted, true);
   const pausedAt = count;
   await delay(25);
@@ -151,6 +152,7 @@ test('periodic reads pause, abort stale requests and resume with a fresh read', 
   await monitor.resume();
   old.resolve({ label: 'Wrong', state: 'failed' });
   assert.equal(monitor.list()[0].label, 'Build');
+  assert.equal(monitor.list()[0].status, 'running');
   assert.equal(monitor.notice, undefined);
 });
 

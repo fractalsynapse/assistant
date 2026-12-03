@@ -69,9 +69,10 @@ export class WatchMonitor {
     return this.store.list().map(({ key, identity, label, terminal }) => {
       const adapter = this.#adapter(identity);
       const current = this.#current.get(key);
+      const status = this.#session ? current?.state ?? 'unavailable' : 'paused';
       return {
         identity, source: adapter?.source ?? identity.connection, label: current?.label ?? label,
-        status: adapter ? terminal ?? current?.state ?? 'unavailable' : 'unavailable',
+        status: adapter ? terminal ?? status : 'unavailable',
       };
     });
   }

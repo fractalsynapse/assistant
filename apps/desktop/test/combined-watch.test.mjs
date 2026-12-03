@@ -159,6 +159,8 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
     'Platfolio queued your reply.', 'Platfolio Support report 719893e0 finished.',
   ]);
   assert.deepEqual(watch.list().map(({ status }) => status), ['running', 'completed']);
+  watch.pause();
+  assert.deepEqual(watch.list().map(({ status }) => status), ['paused', 'completed']);
   const verifiedReportReads = reportReads;
 
   arc = { ...arc, state: 'waiting', gate: { id: 'review', question: 'Review the objective',

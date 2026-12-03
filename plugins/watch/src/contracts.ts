@@ -46,7 +46,7 @@ export interface WatchStatus {
   identity: WatchIdentity;
   source: string;
   label: string;
-  status: WatchSnapshot['state'] | 'unavailable';
+  status: WatchSnapshot['state'] | 'paused' | 'unavailable';
 }
 
 export interface WatchNotice {

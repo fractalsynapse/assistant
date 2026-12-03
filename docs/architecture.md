@@ -240,8 +240,9 @@ are separate release increments.
   authorized settings gateway. Configure the shortcut, voice and persona,
   monitoring cadence, and connected accounts. Show availability and provide
   connection, pause, and resume controls. Pausing closes capture and stops new
-  local dispatch and notifications. Remote work stays with the platforms.
-  Resuming reconciles its status. Voice is the everyday interface.
+  local dispatch and notifications. Connected unfinished watches report
+  paused. Remote work stays with the platforms. Resuming refreshes their
+  status. Voice is the everyday interface.
 
 Every MCP connection requires a bearer token issued or accepted by that server.
 The server uses the token to identify the user and enforce their access policy
