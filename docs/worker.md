@@ -103,6 +103,18 @@ the child if it does not respond within the shutdown grace window. The next
 owner recovers queued work. If a commit applied but its acknowledgement was
 lost, recovery reuses the same operation ID and checks the inbox receipt.
 
+### Check a managed request across restart
+
+Use a disposable Compose project with the published digest and one
+authorized managed profile. Ask the agent to wait for a choice, and save
+the run and request IDs from `status`. Stop it while the request is open and
+check the process exited cleanly. Start the same project and verify the
+full request survived on the same volume. Reject a stale request ID, save
+the exact reply, and verify the resumed run consumes it and creates one
+receipt. Restart again and check the saved run and receipt remain
+identical. This check uses one managed identity. See the
+[managed recovery result](foundation-evidence.md#managed-request-recovery-on-the-published-image).
+
 ## GitHub release and Platfolio handoff
 
 The worker-image workflow builds and verifies the image when a reviewed

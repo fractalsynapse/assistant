@@ -39,8 +39,11 @@ ghcr.io/fractalsynapse/assistant-worker:0.1.1@sha256:e69207c111be7885ec044c8e920
 The released image completed managed work and recovered its receipt on
 local Compose with one account. The
 [release evidence](foundation-evidence.md#worker-011-release) also covers
-two isolated scripted profiles and the fresh-volume recovery drill.
-A second independent managed account remains pending.
+two isolated scripted profiles and the fresh-volume recovery drill. With one
+managed account, the published image also recovered an open request and
+kept one receipt after another restart. A second independent managed
+account remains pending.
+[Managed request recovery](foundation-evidence.md#managed-request-recovery-on-the-published-image)
 [Worker release notes](https://github.com/fractalsynapse/assistant/releases/tag/worker-v0.1.1)
 
 ## Linux desktop candidate

@@ -381,3 +381,28 @@ worker, a tar archive of the named volume was restored into a fresh
 Compose project's volume. The restored worker reported the exact run and
 request IDs, committed the answer once, and performed no work on a second
 pass. The original volume still contained the unanswered hold.
+
+#### Managed request recovery on the published image
+
+On December 3, 2026, Docker Compose 5.6.0 pulled
+`ghcr.io/fractalsynapse/assistant-worker:0.1.1@sha256:e69207c111be7885ec044c8e9203b92cf3b6f7560be845bfd73f839a84db1d56`.
+An isolated Compose project used the authored service with a
+`managed-clarification` profile, a fresh named volume, and one authorized
+ChatGPT identity. The offline image probe started the embedded Codex with
+the OS trust bundle and an empty signed-out profile.
+
+Use the Compose `enqueue` entry point with a profile that asks for a
+green-or-blue choice before returning a result. A live managed turn put
+the batch into a wait with both choices and no inbox receipt. Stopping
+the worker exited with code zero. Starting it on the same volume returned
+the identical run ID, request ID, and choices through `status`. The
+`answer` entry point rejected a stale request ID and an unlisted reply.
+The exact request accepted green. Managed Codex returned
+`Recovered choice: green`, and a read-only SQLite query found one scoped
+inbox receipt for that run. Another clean stop and start preserved the
+committed run and the exact receipt without another commit. The final
+worker stop exited cleanly, and the disposable project and volume were
+removed.
+
+This qualifies durable request recovery with one managed identity.
+The separate two-identity Compose acceptance remains open.
