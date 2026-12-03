@@ -39,7 +39,7 @@ export interface WatchAdapter {
   follow?(id: string, hint: () => void, signal: AbortSignal): Promise<void>;
   timeline?(execution: string, cursor: string | undefined, receive: (point: TimelinePoint) => void, signal: AbortSignal): Promise<void>;
   answer?(id: string, request: string, text: string, signal: AbortSignal, operation: string): Promise<WatchSnapshot>;
-  reviewLink?(id: string, request: WatchRequest, signal: AbortSignal): Promise<string>;
+  resolveReview?(id: string, request: WatchRequest, signal: AbortSignal): Promise<{ url: string } | { snapshot: WatchSnapshot }>;
 }
 
 export interface WatchStatus {

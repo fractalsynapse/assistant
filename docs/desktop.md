@@ -607,7 +607,12 @@ must also exercise what the browser shows if its gate changes after launch.
 Exercise a replacement proposal or objective revision under the same gate
 after the first notice has been acknowledged. Announce the replacement with
 capture closed, reject the old review token, and open only the current link
-on a new explicit request. Restart should suppress the acknowledged revision.
+on a new explicit request. Repeat with no feed or poll between the
+replacement and the request to open it. The handoff's own read should
+update the watch and announce the replacement. If the read discovers a
+closed receipt or an access refusal, clear the old selection, keep the
+browser closed, and announce the change. Restart should suppress the
+acknowledged notices.
 
 Keep two exact reviews waiting at the same time. Both should be announced
 with capture closed even while the first remains open in ArcNexus. A hold
@@ -615,6 +620,27 @@ for “open the review” captures the most recently acknowledged review
 announcement. Restart preserves that selection without repeating the
 announcement. If the selected review ends, asking to open it leaves the
 browser closed. The earlier review remains available in the platform.
+
+#### Reconcile during review handoff
+
+On December 3, 2026, Linux candidate
+`2e4eb2e6e6bebaece764ecae7d800ea604531427ce64799fd615ffea8d1339a5`
+used local ArcNexus Web, API, and operator MCP at `ca3070f` with
+PostgreSQL 18.7, managed Codex, and simulated audio. The fixture withheld
+receipt feed hints. ArcNexus changed the objective review revision under
+the same gate. The next “open the review” command made one receipt read,
+left the browser closed, and announced the replacement with capture off.
+A fresh process restored the acknowledged review and a new hold opened
+the native route pinned to the same project and receipt. The local
+ArcNexus Web server served that route.
+
+An access refusal during handoff retired the selection and announced the
+loss with capture off. Restoring access recovered the review on startup.
+A later cancellation discovered by the handoff produced a terminal notice
+with capture off, kept the browser closed, and stopped receipt reads after
+restart. Assistant sent only MCP reads throughout. An initial back-to-back
+spoken retry did not reach MCP. The successful run restarted the desktop
+between attempts and reused the same journal.
 
 #### Replacement review and native browser rehearsal
 

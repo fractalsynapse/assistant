@@ -235,6 +235,8 @@ are separate release increments.
   from different watched workflows can be announced independently. An
   explicit handoff uses the last acknowledged review announcement, even
   after restart, and rechecks its exact request before opening the browser.
+  Reconcile a replaced, ended, or inaccessible review when that check
+  discovers it, including when no feed update has arrived.
   Validate against the latest remote state before submitting. A hold pauses
   its own workflow or turn. Other workflows and the voice interface stay
   available. Account and permission checks belong to the connector and host.
