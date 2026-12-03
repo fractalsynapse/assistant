@@ -42,6 +42,8 @@ applicable acceptance cases before implementing the behavior.
 | P0.4, P2.2 | Partial | Staged Linux candidate `sha256:0a56fce9296b475d7fe3468b109c3693efe66ea30c0efebfc4514d3b3685d981` | Private PipeWire 1.6.2 and WirePlumber 0.5.13, managed Codex and WebRTC v3 with generated audio, December 3, 2026 | Real PCM playback with capture closed, interruption during capture, release closing the capture stream, and task playback after release. The shortcut and devices were virtual. | [Private PipeWire capture and playback](desktop.md#private-pipewire-capture-and-playback) |
 | P2.2, P2.5 | Partial | Staged Linux candidate `sha256:8fe96226def2c438aea534096d2167f82b0b54fdcfcc806ca5f7906ecb706f14` | Private PipeWire, managed Codex, and simulated shortcut events, December 3, 2026 | Pause and session loss closed actual capture without dispatch. Saving the existing F12 binding recovered it. An unavailable PipeWire source also left capture closed. | [Shortcut loss and capture safety](desktop.md#shortcut-loss-and-capture-safety) |
 | P2.2 | Partial | Staged Linux candidate `sha256:8fa5110ac749af302ecfc0dbca1c46c61e167d7b63df9e26043c4035ab71c28a` | Private PipeWire, managed Codex, simulated shortcut events, and generated speech, December 3, 2026 | A silent tap closed capture and started no work. The immediate second hold reopened capture, accepted the generated command once, and closed capture on release. | [Silent tap followed by a hold](desktop.md#silent-tap-followed-by-a-hold) |
+| P0.3, P0.4, P2.1, P2.2 | Physical desktop exercised | Staged Linux candidate `sha256:8fa5110ac749af302ecfc0dbca1c46c61e167d7b63df9e26043c4035ab71c28a` | Ubuntu, physical F12, PD200X microphone, and SXFI headphones, December 3, 2026 | Fresh browser sign-in succeeded. The operator closed settings, started a task by voice, heard the reply clearly, and confirmed capture closed on release. A later spoken task read the exact workspace marker. The bundled App Server also denied a private sandbox probe's write. | [Fresh sign-in and physical F12](desktop.md#fresh-sign-in-and-physical-f12-on-the-staged-executable) |
+| P0.4, P2.2 | Physical desktop exercised | Staged Linux candidate `sha256:eac512cd3f225333d7094e2a6dd6a05a9a255c10988b77b4b532252c039bd66a` | Ubuntu, physical F12, PD200X microphone, and SXFI headphones, December 3, 2026 | An unprefixed spoken question started one local task. The operator heard “Albany” clearly and the application reported capture off before playback. This run reused the sign-in from the preceding physical test. | [Direct spoken requests](desktop.md#direct-spoken-requests) |
 | P0.5 | Live testing deferred | ArcNexus and Platfolio reference revisions | Source review, December 3, 2026 | The maintainer asked to use simulations while Platfolio's API, MCP, UI, and identity work is in progress. ArcNexus operator authentication will use Platfolio platform identity. | [Simulation boundary](desktop.md#simulated-service-acceptance) |
 | P0.5, P3.1, P5.1 | Local reference gateway exercised | Assistant `7d5a2b7`, ArcNexus `ca3070f` | Node.js 22.23.5, PostgreSQL 18.7, and scoped fixture identities, December 3, 2026 | The desktop adapter consumed the exact receipt feed, resumed the execution timeline, used MCP during a REST outage, and delivered one exact reply. The gateway denied a different project and operator and rejected stale and duplicate answers. | [ArcNexus reference gateway acceptance](desktop.md#arcnexus-reference-gateway-acceptance) |
 | P1.3 | Passed | Workspace transport and turn runner candidate | Ubuntu Linux, Node.js `24.23.0`, December 3, 2026 | Real child initialization and disposal. Scripted protocol covered correlation, early/interleaved events, interrupt, and disconnect. | [Shared App Server transport](foundation-evidence.md#shared-app-server-transport) |
@@ -89,13 +91,15 @@ applicable acceptance cases before implementing the behavior.
   npm consumer, worker gateway, desktop gateway, and both external
   connectors. Include normal and failure cases and identify which cases need
   a real service, physical hardware, or an installed artifact.
-- [ ] **P0.3. Embedded Codex qualified.** On the supported Linux target, run
+- [x] **P0.3. Embedded Codex qualified.** On the supported Linux target, run
   a qualification build from a single distributed file with no Node.js or
   Codex on the test machine. Verify the sole companion executable is the
   pinned upstream Codex binary. Record integrity, provenance and notices.
   Launch that binary over private stdio and perform representative work
   under the intended sandbox with fresh managed sign-in. Record OS
-  prerequisites and required or unavailable upstream capabilities.
+  prerequisites and required or unavailable upstream capabilities. The
+  offline launch and physical qualification used the same staged file.
+  [Fresh sign-in and physical F12](desktop.md#fresh-sign-in-and-physical-f12-on-the-staged-executable)
 - [ ] **P0.4. Browser-free audio qualified.** With the OS browser closed
   after sign-in, capture and play audio through the proposed adapter. Record
   a signed-in spoken response with the mic closed, then verify user speech

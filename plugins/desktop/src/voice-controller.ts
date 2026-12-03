@@ -52,6 +52,11 @@ function transcriptKey(text: string): string {
   return text.trim().replace(/[.!?]+$/, '').replace(/\s+/g, ' ').toLowerCase();
 }
 
+function replyText(text: string): string | undefined {
+  const reply = /^(?:please )?answer(?:[,:]?\s+(.+)|[?.!]*$)/is.exec(text);
+  return reply ? reply[1]?.trim() ?? '' : undefined;
+}
+
 export class VoiceController {
   #input: Utterance | undefined;
   #announced: string | undefined;
@@ -251,7 +256,8 @@ export class VoiceController {
       this.#announced = undefined;
       return;
     }
-    await this.voice.speak('Say start a task, followed by what to do, or ask what is running.');
+    if (replyText(text) !== undefined) return this.voice.speak('There is no current question to answer.');
+    this.tasks.start(text);
   }
 
   async #watchCurrent(scope?: string): Promise<void> {
@@ -370,7 +376,7 @@ export class VoiceController {
   }
 
   async #answerRemote(token: string, text: string): Promise<void> {
-    const answer = /^(?:please )?answer[,:]?\s+(.+)$/is.exec(text)?.[1];
+    const answer = replyText(text);
     if (!answer) return this.voice.speak('Say answer, then your reply, or ask to repeat the question.');
     const source = this.watches?.reply?.source ?? 'The service';
     const result = this.#questionToken() === token ? await this.watches?.answer(token, answer) : 'stale';
