@@ -793,6 +793,30 @@ task records survived a restart.
 The candidate reused an earlier sign-in. Final distribution and live
 platform acceptance remain pending.
 
+#### Staged candidate sandbox check
+
+On December 3, 2026, the staged Linux file with SHA-256
+`8b4ed18fecd36833480715244695e42de00242bb9f7153760f6f940e65755f5e`
+ran on Ubuntu 26.04.1 LTS with kernel `7.0.0-44-generic`. The checksum
+matched the staged manifest. The Assistant used a private copy of the
+authorized managed profile and a disposable workspace containing
+`marker.txt`. Generated speech requested the exact value in that file
+and a test of opening it for writing without modifying it.
+
+The task returned the random marker. Using
+`strace -f -e trace=execve,open,openat,openat2`, the same task process
+opened `marker.txt` with `O_RDONLY` successfully and received `EROFS`
+when it tried `O_WRONLY`. The file and workspace stayed unchanged.
+No settings browser opened, and the microphone gate closed after release.
+Both audio devices were simulated.
+
+A private stdio probe verified the sole extracted companion against the
+pinned Codex SHA-256, initialized version 0.171.0-alpha.13, and ran
+`command/exec` with the read-only policy and network access disabled.
+The bundled App Server read a control value and was denied creation of
+a new file in the otherwise writable disposable workspace. Fresh managed
+sign-in and physical audio on this candidate remain open.
+
 ### Playback and interruption acceptance
 
 With an output pipe that did not start reading for 250 ms, the previous

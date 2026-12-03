@@ -58,6 +58,9 @@ See [desktop setup and permissions](desktop.md#build-and-start-the-local-candida
 The candidate passed offline launch in Debian 13 and exercised a spoken
 current-workflow watch and guarded reply with managed ChatGPT and loopback
 ArcNexus. See [start an ArcNexus watch by voice](desktop.md#start-an-arcnexus-watch-by-voice).
+A managed task on this staged executable also verified reads and kernel
+write denial under the desktop sandbox. See the
+[staged sandbox check](desktop.md#staged-candidate-sandbox-check).
 The settings candidate restored a linked watch through the
 [operator service form](desktop.md#configured-operator-services).
 The [startup capture candidate](desktop.md#capture-during-connection-startup)
