@@ -1,7 +1,6 @@
 {
   "name": "@fractalsynapse/agent",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "Cordis agent runner and Codex App Server adapters",
   "repository": {
@@ -31,6 +30,10 @@
     }
   },
   "files": ["dist"],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc",
     "check": "tsc --noEmit"
