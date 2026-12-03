@@ -54,7 +54,9 @@ export class WatchService {
   status() { return { connections: this.store.connections(), watches: this.list() }; }
   list() { return this.#monitor.list(); }
   get notice() { return this.#monitor.notice; }
+  get reply() { return this.#monitor.reply; }
   acknowledge(key: string) { return this.#monitor.acknowledge(key); }
+  answer(token: string, text: string) { return this.#monitor.answer(token, text); }
   resume() { return this.#monitor.resume(); }
   pause() { this.#monitor.pause(); }
   close() { this.#monitor.close(); }
@@ -67,10 +69,14 @@ export class WatchService {
   async connect(input: unknown): Promise<void> {
     if (!isRecord(input) || (input.kind !== 'arcnexus' && input.kind !== 'platfolio') ||
         !requiredText(input.origin) || !requiredText(input.scope) || typeof input.credential !== 'string' ||
-        !/^[\x21-\x7e]{1,4096}$/.test(input.credential)) {
+        !/^[\x21-\x7e]{1,4096}$/.test(input.credential) ||
+        (input.feedOrigin !== undefined && (input.kind !== 'arcnexus' || !requiredText(input.feedOrigin)))) {
       throw new InvalidWatchSettings('Enter a service origin, scope and scoped bearer credential');
     }
-    const connection: WatchConnection = { id: randomUUID(), kind: input.kind, origin: input.origin, scope: input.scope };
+    const connection: WatchConnection = {
+      id: randomUUID(), kind: input.kind, origin: input.origin, scope: input.scope,
+      ...(typeof input.feedOrigin === 'string' ? { feedOrigin: input.feedOrigin } : {}),
+    };
     let adapter: WatchAdapter;
     try {
       adapter = this.#makeAdapter(connection);
@@ -90,6 +96,7 @@ export class WatchService {
   async disconnect(input: unknown): Promise<void> {
     const connection = this.#identity(input);
     this.#adapters.delete(connection);
+    this.#monitor.disconnect(connection);
     this.store.disconnect(connection);
     await this.vault.clear(connection);
   }
@@ -115,7 +122,11 @@ export class WatchService {
   }
 
   #makeAdapter(connection: WatchConnection): WatchAdapter {
-    const Adapter = connection.kind === 'arcnexus' ? ArcNexusWatch : PlatfolioWatch;
-    return new Adapter(connection.origin, connection.scope, (signal) => this.vault.get(connection.id, signal), this.options.http);
+    const credential = (signal: AbortSignal) => this.vault.get(connection.id, signal);
+    if (connection.kind === 'platfolio') return new PlatfolioWatch(connection.origin, connection.scope, credential, this.options.http);
+    return new ArcNexusWatch(connection.origin, connection.scope, credential, {
+      ...(this.options.http ? { fetch: this.options.http } : {}),
+      ...(connection.feedOrigin ? { feedOrigin: connection.feedOrigin } : {}),
+    });
   }
 }

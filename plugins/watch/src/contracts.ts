@@ -23,6 +23,8 @@ export interface WatchAdapter {
   readonly source: string;
   readonly scope: string;
   read(id: string, signal: AbortSignal): Promise<WatchSnapshot>;
+  follow?(id: string, hint: () => void, signal: AbortSignal): Promise<void>;
+  answer?(id: string, request: string, text: string, signal: AbortSignal): Promise<WatchSnapshot>;
 }
 
 export interface WatchStatus {
@@ -38,7 +40,10 @@ export interface WatchNotice {
   label: string;
   kind: WatchRequest['kind'] | WatchOutcome;
   text?: string;
+  replyToken?: string;
 }
+
+export type WatchReplyResult = 'queued' | 'stale' | 'unavailable' | 'uncertain' | 'uncertain-open' | 'uncertain-moved';
 
 export function watchKey({ connection, scope, id }: WatchIdentity): string {
   return JSON.stringify([connection, scope, id]);

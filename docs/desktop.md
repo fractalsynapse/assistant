@@ -41,9 +41,38 @@ reconcile on resume, and stop scheduling terminal tasks.
 | --- | --- |
 | **Monitor** | Register the same exact watch twice, watch matching IDs on different connections, restart with durable state, and resume with both connectors. One unavailable connection leaves the other current. Verify periodic reads, silent routine progress, and no periodic reads of acknowledged terminal tasks. |
 | **ArcNexus read** | Call the scoped operator MCP receipt tool and match its response to the watched receipt. Preserve a structured review as a separate request kind. Reject wrong receipt identities, unsupported states, and redirects. |
+| **ArcNexus receipt feed** | With an approved API origin, subscribe to updates for exactly the watched receipt. Confirm each hint by reading current MCP state. Reconcile after a dropped stream, keep periodic reads available throughout, and close the stream on pause, disconnect, or completion. The receipt stream carries snapshots without replay IDs. Timeline cursor qualification is a separate check. |
 | **Platfolio read** | Use the reporter session to read the support report list and select the exact report. Surface an active clarification without submitting a reply. The current reporter API has no atomic expected-question guard. |
 | **Settings and credentials** | Register a service origin and scope through the authorized local settings API. Store its bearer credential in the user session's Secret Service. Read back only connection metadata and watch status. Reject foreign origins, unknown connections, and invalid task IDs. Persist the watch with an exact receipt or report ID and give a replacement credential a separate connection identity. |
 | **Voice** | Announce an actionable watch event with the microphone closed. Include its source and task. Allow routine progress through the existing spoken status request. Record acknowledgment when the speech transport accepts the alert. |
+
+### Ordinary reply design
+
+When the user begins speaking, capture the selected ordinary request's
+connection, scope, task, and gate. Re-read ArcNexus before sending on that
+same operator session. Submit only while the exact ordinary gate is still
+current. A newer gate and a structured review take a different path. The
+ArcNexus receipt store checks the gate and operator together when recording
+an answer. Treat acceptance as queued for processing until the workflow's
+own result arrives.
+
+The remote question announcement says how to answer. Hold the side button
+and say “answer,” followed by the reply. Say “repeat the question” to hear
+the current question again. Local Codex questions retain their direct reply
+behavior.
+
+Reserve a reply attempt in the local watch journal before submitting. Keep
+the gate identity and delivery state there. If transport fails after a
+submission, read the current receipt and report whether the gate is still
+open or has moved. ArcNexus's reference read surface cannot prove which
+ordinary reply changed the state after an ambiguous response. Keep that
+delivery unconfirmed and suppress automatic or duplicate submissions of the
+same gate across restart. The native UI remains available for follow-up.
+
+Exercise a replacement gate, a structured review, a successful queued
+reply, and a dropped response after the server queues the work. Verify the
+same utterance never targets a different request and one watch stays
+responsive while another is waiting for a response.
 
 ## Build and start the local candidate
 
@@ -82,14 +111,18 @@ Service connections use the Linux session's Secret Service through
 `secret-tool`. Open the system keyring and make that helper available before
 adding a service. Enter the ArcNexus MCP service origin and operator project
 ID, or the Platfolio support API origin and the exact reporter spoke origin.
+For ArcNexus you can also enter its authorized API origin for live receipt
+updates. The assistant sends the supplied operator credential to those two
+configured ArcNexus origins.
 Use the service's scoped bearer credential. The settings page clears the
 credential field after submission and the assistant stores the credential
 in Secret Service. Add the exact ArcNexus workflow receipt or Platfolio report
 UUID to watch. The default refresh interval is five minutes. A disconnected
 watch stays in the local journal as unavailable.
 
-The current watch increment reads both services and speaks actionable
-changes. Report replies and review decisions stay in the originating service.
+The assistant reads both services and speaks actionable changes. An ArcNexus
+clarification can be answered by voice. Use the originating service for
+Platfolio replies and structured reviews.
 Platfolio reporter credentials in the reference service expire after
 30 minutes. Reconnecting currently creates a new connection record and
 requires adding the watch again. Live credential renewal and feed behavior
@@ -150,3 +183,22 @@ support API fixtures. It verified strict connection and task selection,
 pause and resume, durable watches, deduplication after restart, and an
 announcement with the capture adapter idle. The local Secret Service helper
 was unavailable. Gateway credential tests used an isolated vault adapter.
+
+GitHub Actions passed the workspace and Compose checks on pull request 2,
+which merged to `main` as `45fc7469be26868b4d86902ecebf7ab78493d927`.
+[Pull request and verification](https://github.com/fractalsynapse/assistant/pull/2)
+
+### ArcNexus receipt and reply candidate
+
+The next Linux x86-64 build has SHA-256
+`cb8f208ba8b66077565dbd272bba3bb121d78d0e09cfe7775c52e777febb8099`.
+It booted in an unprivileged, network-disabled Debian 13 container using
+only its embedded App Server. All 36 local tests passed with
+`ASSISTANT_TEST_CODEX` pointing at a real binary and `ASSISTANT_TEST_MOUSE`
+at the idle physical input device. Fabricated platform responses exercised
+receipt stream disconnection, independent reconciliation, terminal stream
+shutdown, exact-gate acceptance, rejected stale and review gates, and a
+dropped response after a successful submission. The saved attempt suppressed
+a second submission. This evidence covers the protocol and local routing.
+Live platform use, execution timeline replay, native review handoff, and
+physical microphone acceptance remain open.

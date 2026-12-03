@@ -1,5 +1,5 @@
 import { audible, type AudioDevice } from './audio.js';
-import type { WatchNotice, WatchStatus } from '../../watch/src/contracts.js';
+import type { WatchNotice, WatchReplyResult, WatchStatus } from '../../watch/src/contracts.js';
 import type { LocalQuestion } from './input-request.js';
 import type { VoiceLink } from './realtime-voice.js';
 import type { LocalTask } from './task-store.js';
@@ -20,8 +20,10 @@ interface VoiceActions {
 
 interface VoiceWatches {
   readonly notice: WatchNotice | undefined;
+  readonly reply: { token: string; text: string; source: string } | undefined;
   list(): readonly WatchStatus[];
   acknowledge(key: string): boolean;
+  answer(token: string, text: string): Promise<WatchReplyResult>;
 }
 
 interface Utterance {
@@ -38,6 +40,7 @@ interface Utterance {
 export class VoiceController {
   #input: Utterance | undefined;
   #announced: string | undefined;
+  #remoteOffered: string | undefined;
   #completion: LocalTask[] = [];
   #reporting = false;
 
@@ -52,7 +55,7 @@ export class VoiceController {
   press(): void {
     if (this.#input || !this.state.enabled()) return;
     const input: Utterance = {
-      token: this.tasks.question?.token, parts: [], spoken: false, released: false, ready: false,
+      token: this.#questionToken(), parts: [], spoken: false, released: false, ready: false,
     };
     this.#input = input;
     this.voice.hold(true);
@@ -100,6 +103,7 @@ export class VoiceController {
   async pause(): Promise<void> {
     if (this.#input) this.#clear(this.#input);
     this.#announced = undefined;
+    this.#remoteOffered = undefined;
     await this.voice.close();
   }
 
@@ -151,6 +155,15 @@ export class VoiceController {
       this.tasks.start(task);
       return this.voice.speak('I started the task.', () => !this.tasks.question);
     }
+    if (/^(?:please )?repeat (?:the |my )?question[?.!]*$/i.test(text)) {
+      const remote = this.watches?.reply;
+      if (!this.tasks.question && remote) {
+        return this.#offerRemoteQuestion(remote.token, remote.source + ' asks. ' + remote.text);
+      }
+      this.#announced = undefined;
+      return;
+    }
+    if (token?.startsWith('watch:')) return this.#answerRemote(token, text);
     if (token) {
       if (!this.tasks.answer(token, text)) {
         this.#announced = undefined;
@@ -206,12 +219,46 @@ export class VoiceController {
       completed: ' finished.',
       failed: ' could not finish.',
     }[notice.kind];
+    if (notice.replyToken) {
+      await this.#offerRemoteQuestion(notice.replyToken, notice.source + ' ' + notice.label + ' asks. ' + notice.text);
+      if (this.#remoteOffered === notice.replyToken) this.watches?.acknowledge(notice.key);
+      return;
+    }
     let accepted = false;
     await this.voice.speak(notice.source + ' ' + notice.label + action, () => {
       accepted = !this.#input && this.state.enabled() && this.watches?.notice?.key === notice.key;
       return accepted;
     });
     if (accepted) this.watches?.acknowledge(notice.key);
+  }
+
+  #questionToken(): string | undefined {
+    const current = this.watches?.reply?.token;
+    return this.tasks.question?.token ?? (current === this.#remoteOffered ? current : undefined);
+  }
+
+  async #offerRemoteQuestion(token: string, line: string): Promise<void> {
+    let current = false;
+    await this.voice.speak(line + ' Say answer, then your reply.', () => {
+      current = !this.#input && this.state.enabled() && !this.tasks.question && this.watches?.reply?.token === token;
+      return current;
+    });
+    if (current) this.#remoteOffered = token;
+  }
+
+  async #answerRemote(token: string, text: string): Promise<void> {
+    const answer = /^(?:please )?answer[,:]?\s+(.+)$/is.exec(text)?.[1];
+    if (!answer) return this.voice.speak('Say answer, then your reply, or ask to repeat the question.');
+    const result = this.#questionToken() === token ? await this.watches?.answer(token, answer) : 'stale';
+    const response = {
+      queued: 'ArcNexus queued your reply.',
+      stale: 'That question is no longer current.',
+      unavailable: 'I could not check the current question.',
+      uncertain: 'I could not confirm delivery. Check the exact workflow in ArcNexus.',
+      'uncertain-open': 'I could not confirm delivery. The question still appeared open in ArcNexus.',
+      'uncertain-moved': 'I could not confirm delivery. ArcNexus has moved on from that question.',
+    }[result ?? 'unavailable'];
+    await this.voice.speak(response, () => !this.#input && this.state.enabled());
   }
 
   #canGreet(input: Utterance): boolean {

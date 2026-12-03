@@ -92,6 +92,101 @@ test('periodic reads pause, abort stale requests and resume with a fresh read', 
   assert.equal(monitor.notice, undefined);
 });
 
+test('receipt hints reconcile on their own and reconnect after the feed drops', async (t) => {
+  const sessions = [];
+  let state = { label: 'Build', state: 'running' };
+  let arcReads = 0;
+  let platReads = 0;
+  const adapters = new Map([
+    [arc.connection, { source: 'ArcNexus', scope: arc.scope,
+      async read() { arcReads++; return state; },
+      follow(id, hint, signal) {
+        assert.equal(id, arc.id);
+        return new Promise((close) => {
+          signal.addEventListener('abort', close, { once: true });
+          sessions.push({ hint, close, signal });
+        });
+      },
+    }],
+    [plat.connection, { source: 'Platfolio', scope: plat.scope,
+      async read() { platReads++; return { label: 'Support', state: 'running' }; },
+    }],
+  ]);
+  const monitor = new WatchMonitor(new WatchStore(':memory:'), adapters, { cadenceMs: 60_000, reconnectMs: 5 });
+  t.after(() => monitor.close());
+  monitor.add(arc);
+  monitor.add(plat);
+  await monitor.resume();
+  assert.equal(sessions.length, 1);
+  state = { label: 'Build', state: 'waiting', request: { id: 'gate', kind: 'question', text: 'Which region?' } };
+  sessions[0].hint();
+  await waitFor(() => monitor.notice?.kind === 'question');
+  sessions[0].close();
+  await waitFor(() => sessions.length === 2);
+  assert.ok(arcReads >= 3);
+  assert.equal(platReads, 1);
+  state = { label: 'Build', state: 'completed' };
+  sessions[1].hint();
+  await waitFor(() => sessions[1].signal.aborted);
+  assert.equal(monitor.notice?.kind, 'completed');
+  await delay(25);
+  assert.equal(sessions.length, 2);
+});
+
+test('ordinary replies revalidate the exact gate and survive an ambiguous response without replay', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-watch-replies-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'watch.sqlite');
+  const gate = (id, kind = 'question') => ({ label: 'Run', state: 'waiting', request: { id, kind, text: 'Which region?' } });
+  let state = gate('first');
+  const writes = [];
+  const connector = { source: 'ArcNexus', scope: arc.scope, async read() { return state; },
+    async answer(id, request, text) {
+      writes.push({ id, request, text });
+      if (request === 'lost') throw new Error('Response lost');
+      state = { label: 'Run', state: 'running' };
+      if (request === 'accepted-but-lost') throw new Error('Response lost after acceptance');
+      return state;
+    },
+  };
+  const adapters = new Map([[arc.connection, connector]]);
+  const monitor = new WatchMonitor(new WatchStore(path), adapters);
+  t.after(() => monitor.close());
+  monitor.add(arc);
+  await monitor.resume();
+  const old = monitor.reply.token;
+  state = gate('review', 'review');
+  assert.equal(await monitor.answer(old, 'green'), 'stale');
+  assert.equal(monitor.reply, undefined);
+  assert.deepEqual(writes, []);
+
+  state = gate('ordinary');
+  await monitor.reconcile();
+  const exact = monitor.reply.token;
+  assert.equal(await monitor.answer(exact, 'green'), 'queued');
+  assert.deepEqual(writes, [{ id: arc.id, request: 'ordinary', text: 'green' }]);
+  assert.equal(monitor.reply, undefined);
+
+  state = gate('lost');
+  await monitor.reconcile();
+  const lost = monitor.reply.token;
+  assert.equal(await monitor.answer(lost, 'west'), 'uncertain-open');
+  monitor.close();
+
+  const resumed = new WatchMonitor(new WatchStore(path), adapters);
+  t.after(() => resumed.close());
+  await resumed.resume();
+  assert.equal(await resumed.answer(lost, 'west'), 'uncertain-open');
+  assert.equal(writes.length, 2);
+
+  state = gate('accepted-but-lost');
+  await resumed.reconcile();
+  const accepted = resumed.reply.token;
+  assert.equal(await resumed.answer(accepted, 'west'), 'uncertain-moved');
+  assert.equal(await resumed.answer(accepted, 'west'), 'stale');
+  assert.equal(writes.length, 3);
+});
+
 async function waitFor(condition) {
   let deadline = Date.now() + 1000;
   while (!condition()) {
