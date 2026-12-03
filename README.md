@@ -4,6 +4,20 @@ A portable starter for project instructions and agent skills. It helps an agent
 understand the work, preserve existing decisions and verify its claims without
 selecting an application architecture, language, framework, forge or branch model.
 
+## Develop the assistant
+
+The assistant's [architecture](docs/architecture.md) links to the
+[implementation plan](docs/plan.md) and [acceptance checklist](docs/checklist.md).
+For the package workspace, install the locked dependencies with `npm ci`.
+Run `npm run check` for source boundaries and TypeScript, and `npm test` for
+package tests. Set `ASSISTANT_TEST_CODEX` to an absolute path to a Codex CLI
+binary to include an unsigned-in App Server handshake test.
+See [foundation evidence](docs/foundation-evidence.md) for qualified runtimes,
+the voice prototype baseline, and experiments still in progress.
+Use `npm run verify:consumer` to exercise the private npm candidate from a
+clean workspace. The [worker runbook](docs/worker.md) covers profile setup and
+the local image entry point.
+
 ## Adopt the starter
 
 1. Inspect the target project's existing instructions, skill locations and policies.

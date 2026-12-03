@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!packages/
+!packages/agent/
+!packages/agent/package.json
+!packages/agent/tsconfig.json
+!packages/agent/src/
+!packages/agent/src/**
+!apps/
+!apps/worker/
+!apps/worker/package.json
+!apps/worker/tsconfig.json
+!apps/worker/src/
+!apps/worker/src/**
+!plugins/
+!plugins/**

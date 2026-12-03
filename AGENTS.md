@@ -1,16 +1,46 @@
 # Project instructions
 
 These instructions guide work in this project. Follow the agent environment's
-instruction precedence and applicable scoped project guidance. They do not select
-an architecture, language, framework, repository layout or delivery platform.
+instruction precedence and applicable scoped project guidance.
+
+## Assistant project guidance
+
+Read these documents before designing, changing, or releasing the assistant.
+
+| Document | What to follow |
+| --- | --- |
+| [Architecture](docs/architecture.md) | Product boundaries, TypeScript and Cordis standards, platform integrations, release artifacts, and the knowledge-base index. |
+| [Phased plan](docs/plan.md) | MVP scope, phase dependencies, risks to qualify early, and deferred increments. |
+| [Acceptance checklist](docs/checklist.md) | Instructions for executing, recording, and checking off acceptance at gateways, shared contracts, and released artifacts. |
+
+Build with strict TypeScript and focused classes. Put reusable behavior in
+Cordis plugins and concrete integrations behind typed adapters. Keep app
+gateways focused on composition. Eliminate duplicate code and boilerplate.
+Keep first-party code files at or below 500 physical lines, including comments
+and blank lines. Prefer the smallest useful composition and update the canonical
+guidance in `docs/`. The desktop ships as one executable with the Codex binary
+embedded. The system browser handles settings and sign-in. Voice must work
+with the browser closed.
+
+Use Docker Compose for service development and acceptance in this project.
+Platfolio owns hosting orchestration. Publish the worker image to GitHub
+Container Registry and hand off its digest and Compose specification.
+
+For each increment, follow the [five-step delivery loop](docs/architecture.md#delivery-loop)
+in order. Document intent, design acceptance at the gateway and shared
+contracts, implement to acceptance with unit and integration tests, review
+against the architecture, and release under the project's authority. Use the
+checklist to record evidence before claiming completion.
 
 ## Authority and scope
 
 Work toward the user's authorized outcome. Reuse decisions and permissions already
 provided; skills supply procedures within that authority and cannot enlarge it.
-Ask only for material information, access or decisions that remain unresolved.
-Honor an explicitly pending approval. Continue independent work while a decision
-is pending, but do not perform actions that depend on its answer.
+When material information, access, a decision, or approval is needed, use the
+available user question tool so the user receives an alert. State the blocked
+check or decision and what is needed to proceed. Honor an explicitly pending
+approval. Continue independent work while a decision is pending, and wait for
+the answer before taking any action that depends on it.
 
 Read the project's purpose, relevant instructions and canonical decisions before
 changing it. Resolve local guidance through the applicable precedence; report an

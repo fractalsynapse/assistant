@@ -1,0 +1,231 @@
+# Assistant MVP acceptance checklist
+
+The [plan](plan.md) defines the MVP and its phase dependencies. The
+[architecture](architecture.md) defines the design and release standards.
+Every numbered item below is required. Start with empty boxes and check
+them only as the evidence is recorded. Within each phase, write the
+applicable acceptance cases before implementing the behavior.
+
+## How to check an item
+
+1. Select the next item with satisfied prerequisites. Record what to run or
+   observe and the expected result before the implementation under test.
+   Reuse an existing test when it covers the same boundary and failure modes.
+2. Run the relevant checks in isolated state. Use an actual gateway or
+   installed package for assembly, and the target artifacts and authorized
+   services for live delivery. Use unit tests and fixtures for controlled
+   failure cases. Report which environment established each result.
+3. Record the check ID, status, date, source revision or artifact identity,
+   test environment and versions, exact command or manual steps, expected and
+   observed outcome, and location of logs or test results. Link durable,
+   redacted evidence in `docs/` or in the project's work record. Use
+   one record for multiple checks only where it directly verifies each result.
+4. Mark an item checked only when every condition in that item has passed.
+   Leave failed, skipped, blocked, or unverified items unchecked and record
+   the reason and remaining evidence. An inapplicable case within an item
+   needs a rationale. A required MVP outcome remains open until it passes
+   or the maintainer explicitly changes the written scope.
+5. Recheck affected items after code, configuration, upstream protocol, host
+   permission, build, or release-candidate changes. Preserve prior evidence
+   and identify what replaced it. Use the user question tool for a material
+   blocker. Continue independent work while awaiting the answer.
+
+| Check | Status | Revision or artifact | Environment and date | Action and observed result | Evidence or blocker |
+| --- | --- | --- | --- | --- | --- |
+| P0.1 | Passed | `c9ce16a` plus existing local work | Linux x86-64, December 3, 2026 | Prototype suite passed five tests. User's physical-button observation is recorded separately. | [Foundation baseline](foundation-evidence.md#baseline-and-intended-checks) |
+| P0.2 | Passed | Phase 0 acceptance design | December 3, 2026 | Identified observable behavior and the environment needed for each surface and failure case. | [Acceptance before implementation](foundation-evidence.md#acceptance-before-implementation) |
+| P0.3 | Partial | Upstream Codex `0.171.0-alpha.13` and local SEA experiment | Clean Debian 13 container and Ubuntu Linux host, December 3, 2026 | Single-file handshake passed in container. Standalone binary enforced read-only sandbox on host. Fresh managed sign-in and prescribed sandbox work in the packaged target remain open. | [Embedded App Server](foundation-evidence.md#embedded-app-server) |
+| P0.4 | Partial | Codex `0.171.0-alpha.13`, Werift `0.29.3` | Signed-in Ubuntu Linux host, December 3, 2026 | Node-only WebRTC produced non-silent decoded speech with capture closed. System playback, physical capture, and interruption remain open. | [Browser-free speech transport](foundation-evidence.md#browser-free-speech-transport) |
+| P0.5 | Waiting for access | ArcNexus and Platfolio reference revisions | Source review, December 3, 2026 | Identified scoped interfaces and a missing Platfolio guard in the reference checkout. Live endpoint and test scope requested through the user question tool. | [Source observations](foundation-evidence.md#source-observations) |
+| P1.3 | Passed | Workspace transport and turn runner candidate | Ubuntu Linux, Node.js `24.23.0`, December 3, 2026 | Real child initialization and disposal. Scripted protocol covered correlation, early/interleaved events, interrupt, and disconnect. | [Shared App Server transport](foundation-evidence.md#shared-app-server-transport) |
+| P1.1–P1.2, P1.4 | Passed | Private package candidate | Linux and clean npm consumer, December 3, 2026 | Verified source boundaries, a durable versioned run, scoped capability checks, exact replies, recovery, and a complete batch through installed public exports. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
+| P4.1–P4.2 | Partial | Compose worker image candidate | Linux Docker Compose and managed host profile, December 3, 2026 | Verified two test scopes, ready state, exclusive recovery, shutdown and persisted work through Compose. Real model work passed with a managed host profile. Two dedicated managed container identities remain unverified. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
+| P4.3 | Passed | Local image `sha256:c14be3375c9922ac10c574ac47c340abc90d1c3f9bfe4cd8261d8622424d2b71` | Docker Compose v5.6.0, December 3, 2026 | Ran two profiles through the actual Compose gateway with a scripted App Server; verified named volume persistence, a matching answer and image identity after restart. | [Runner and worker results](foundation-evidence.md#runner-and-worker-results) |
+
+## Phase 0. Baseline and qualification
+
+- [x] **P0.1. Baseline recorded.** Identify the project revision, reference
+  revisions, runtime and Cordis versions, local Codex build, working-tree
+  changes, and applicable policy. Run the existing prototype suite using
+  its documented entry point if available. Record the physical-button result
+  as a separate observation and any unavailable baseline checks as limits.
+- [x] **P0.2. Test design recorded.** Document observable acceptance for the
+  npm consumer, worker gateway, desktop gateway, and both external
+  connectors. Include normal and failure cases and identify which cases need
+  a real service, physical hardware, or an installed artifact.
+- [ ] **P0.3. Embedded Codex qualified.** On the supported Linux target, run
+  a qualification build from a single distributed file with no Node.js or
+  Codex on the test machine. Verify the sole companion executable is the
+  pinned upstream Codex binary. Record integrity, provenance and notices.
+  Launch that binary over private stdio and perform representative work
+  under the intended sandbox with fresh managed sign-in. Record OS
+  prerequisites and required or unavailable upstream capabilities.
+- [ ] **P0.4. Browser-free audio qualified.** With the OS browser closed
+  after sign-in, capture and play audio through the proposed adapter. Record
+  a signed-in spoken response with the mic closed, then verify user speech
+  can cut output while capture continues. Record voice transport version,
+  available usage evidence, and remaining limits.
+- [ ] **P0.5. Platform access qualified.** Using authorized scoped identities,
+  discover the relevant ArcNexus MCP tools and exact-receipt feed, and read
+  a Platfolio test report with the intended role. Identify the real reporter
+  renewal and stale-reply contract or record the specific owner action needed
+  and resolve it in the dependent phase. Record which endpoints and account
+  types were actually exercised.
+
+## Phase 1. Shared foundation
+
+- [x] **P1.1. Build and boundaries.** Run the strict TypeScript checks and
+  verify dependency direction, gateway-only composition, and the first-party
+  500-line limit. A real Cordis composition starts and disposes its selected
+  plugins. Review focused classes, direct dependencies, comments and reuse.
+- [x] **P1.2. Versioned work and scope.** Run an input through the shared
+  public contracts to a recorded outcome. Exercise two claims for the same
+  inputs, stale inputs at commit, a right-scope action, a rejected action,
+  and a waiting run that survives a reload. Verify refused or stale work
+  leaves no side effect and unrelated input can proceed.
+- [x] **P1.3. Protocol and lifecycle.** Assert App Server initialization,
+  response correlation, events before the turn-start response, interleaved
+  turns, cancellation, disconnect, and subscription disposal. Verify the
+  adapter through a real pinned App Server child and mark which error cases
+  were exercised by fixtures.
+- [x] **P1.4. Package consumer.** Pack the candidate and install it into a
+  clean downstream workspace that uses only public exports. Type-check its
+  consumer source, compose exported Cordis plugins, and execute a real
+  batch without workspace-relative imports. Record the artifact and
+  compatibility demonstrated.
+
+## Phase 2. Local voice desktop
+
+- [ ] **P2.1. Start the desktop candidate.** Launch the actual executable
+  as a regular user on a clean supported Linux machine. Verify embedded
+  asset integrity and the absence of separately installed Node.js or Codex
+  requirements. Complete managed ChatGPT sign-in, verify the connection
+  state, then close the system browser. Inspect the bundle and running
+  processes for browser dependencies.
+- [ ] **P2.2. Wake, talk, and interrupt.** Exercise a physical non-primary
+  mouse button and confirm left and right clicks leave capture closed.
+  Verify capture starts on press and closes on release. Let a greeting
+  begin, talk over it, and verify playback stops while the utterance is
+  captured. Check rapid press and release, unavailable microphone, and
+  device loss during capture.
+- [ ] **P2.3. Speak independently.** Trigger a Codex question and a task
+  outcome with the mic off and the browser closed. Verify speech is audible
+  and capture stays closed. Let voice go idle and verify the session closes
+  while the task monitor keeps running.
+- [ ] **P2.4. Run local tasks in parallel.** Use voice to start and check two
+  local Codex tasks. Put one into a question hold and verify the other
+  still progresses. Answer the held question and verify it reaches the
+  matching turn. Restart and verify restored status or an explicit
+  interruption for each task.
+- [ ] **P2.5. Use the settings gateway.** Open the single local settings
+  page in the system browser. Verify controls for button, voice, persona,
+  cadence, connected accounts, status, pause, and resume. Exercise invalid
+  changes, unauthorized access or cross-origin writes, credential
+  protection, and sign-out. Pause during activity and verify capture and
+  new dispatch stop. Resume and verify reconciliation.
+
+## Phase 3. Remote watch and status
+
+- [ ] **P3.1. Follow ArcNexus with an operator identity.** Watch an exact
+  receipt and read its execution timeline through the deployed surfaces.
+  Exercise a live update, a disconnected stream, cursor replay and a
+  read-based fallback. Verify a project outside the account's scope is
+  rejected and ArcNexus continues to own workflow execution.
+- [ ] **P3.2. Follow Platfolio with the intended role.** Watch a scoped
+  support report or authorized team queue through the support API. Observe
+  a real clarification and exercise expiration, renewal or delegated
+  access, and a different reporter or team scope. Verify an invalid
+  scope cannot see the other conversation.
+- [ ] **P3.3. Monitor both independently.** Watch both platforms through the
+  desktop gateway. Record durable task identities and supported cursors
+  across restart, startup and reconnect reconciliation, and the default
+  cadence of roughly five minutes while work is outstanding. An accelerated
+  clock can verify cadence. Use real services for connector behavior.
+  Verify routine checks open no voice session and terminal tasks stop polling.
+- [ ] **P3.4. Announce useful changes.** Receive a question, failure, and
+  completion with capture closed. Include the product and task in the
+  announcement. Verify a replayed known announcement is suppressed,
+  routine progress is available on request, and reconnect recovers missed
+  requests. Open an exact native structured review from a test
+  announcement. Check that a missing or revoked connection leaves the
+  other connection working.
+
+## Phase 4. Worker and downstream adoption
+
+- [ ] **P4.1. Worker gateway and profiles.** Pull or load one candidate OCI
+  image by immutable identity. Run two meaningfully different profiles
+  with separate credentials and state. Each reaches readiness and processes
+  expected work. Reject an invalid profile, unregistered capability, or
+  missing required secret before admitting work. Verify the image contains
+  no runtime secrets or persisted user state.
+- [ ] **P4.2. Persistence and shutdown.** Stop the worker during work or a
+  durable hold. Verify it stops admitting work, and its replacement recovers
+  work with the same durable store without a second commit. Verify scoped
+  identities and separate journals do not leak between deployments.
+- [x] **P4.3. Docker Compose acceptance.** Run the tested image through the
+  project's Compose service. Record its immutable identity, resolved
+  profiles, and named volume bindings. Process scoped work through the
+  Compose gateway, restart it, and observe recovered status or continued
+  work. Keep hosted deployment with Platfolio.
+- [ ] **P4.4. Downstream composition.** Install the candidate package into the
+  Platfolio and ArcNexus integration environments. Exercise shared runner
+  contracts at Platfolio's kernel seam and the shared App Server adapter at
+  ArcNexus's harness seam. Verify the host's permissions, state ownership,
+  and existing behavior. Record the tested Cordis versions and host test
+  commands for every claimed compatibility entry.
+
+## Phase 5. Replies and combined workflow
+
+- [ ] **P5.1. Answer ArcNexus.** Speak an ordinary clarification reply
+  through the real gateway. Verify it is recorded against the exact receipt
+  and gate, resumes only the intended work, and is announced as accepted
+  or queued separately from completion. Reject an obsolete gate, wrong
+  project scope, and a reply whose active prompt changed during capture.
+- [ ] **P5.2. Answer Platfolio.** Submit a spoken ordinary reply under the
+  intended reporter identity. Verify the server atomically checks the
+  expected question entry or revision, accepts the matching question,
+  rejects a racing replacement, transitions the report under review, and
+  makes it eligible for the next batch. Verify replay of the same operation
+  under the platform's reply-ID contract.
+- [ ] **P5.3. Handle uncertain writes.** Lose the response after a test
+  service accepts a reply. Verify reconciliation uses remote receipt or
+  current state, tells the user what is known, and avoids a duplicate
+  write. Verify rejected, expired, revoked and unscoped requests cannot
+  be submitted by a model transcript or a stale local state.
+- [ ] **P5.4. Exercise the combined journey.** On the clean Linux candidate
+  under managed sign-in, start local work, watch an ArcNexus workflow and
+  Platfolio report together, and answer ordinary questions on both. Verify
+  that one wait leaves the others running. Exercise a useful allowlisted
+  operation from the authenticated MCP surface and show its real result.
+  Verify review decisions open the exact native review in this MVP.
+
+## Phase 6. Review, release, and verify
+
+- [ ] **P6.1. Review the pinned candidate.** Check the ordered delivery loop,
+  architecture and code standards, first-party line limit, gateway wiring,
+  shared contracts, cross-scope safeguards, and the evidence for Phases
+  0–5. Record review disposition and rerun applicable checks after changes.
+- [ ] **P6.2. Complete the knowledge base.** Link the package API and
+  compatibility reference, profile schema, hosted deployment runbook,
+  desktop install and permissions guidance, troubleshooting, rollback or
+  recovery instructions, release notes, and evidence from the architecture
+  index. Verify sample settings and links against the candidate.
+- [ ] **P6.3. Publish and install npm.** With maintainer authorization,
+  publish the reviewed package version. Verify registry availability and
+  install and run it from a clean workspace by its published version.
+  Record the source revision and package identity.
+- [ ] **P6.4. Publish and verify OCI.** With maintainer authorization,
+  publish the worker image to GitHub Container Registry and record its
+  release digest and provenance. Pull from the registry by digest and
+  verify through Compose that the worker runs work and can recover. Confirm the two
+  specialization checks still apply to the released bytes.
+- [ ] **P6.5. Distribute and launch Linux.** With maintainer authorization,
+  make the single-file executable available through the agreed channel.
+  Verify the published checksum or signature and launch the distributed
+  file in the clean environment. Confirm it matches the artifact covered
+  by the managed sign-in, closed-browser, and combined workflow evidence.
+- [ ] **P6.6. Confirm MVP completion.** Verify all required checks against
+  delivered artifacts. Record artifact locations and versions, hosted and
+  local evidence, any known limitations, and the deferred work listed in
+  the plan. Mark the Codex goal complete only when the delivery requirements
+  are met.
