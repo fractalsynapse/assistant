@@ -231,8 +231,10 @@ export class VoiceController {
           return current;
         });
       } else if (completion) {
-        await this.voice.speak('Task ' + completion.label +
-          (completion.status === 'completed' ? ' finished.' : ' could not finish.'), () => {
+        const result = completion.status === 'completed'
+          ? ' finished.' + (completion.detail ? ' ' + completion.detail : '')
+          : ' could not finish.';
+        await this.voice.speak('Task ' + completion.label + result, () => {
           if (this.#input || !this.state.enabled()) return false;
           this.#completion.shift();
           return true;

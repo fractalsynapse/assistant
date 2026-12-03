@@ -205,20 +205,45 @@ the files in this directory,” or “What is running?” When a task asks for
 input, the next hold targets the request that was current at press time.
 Pause in settings to close the microphone gate and voice session.
 
-### Connect a service
+### Add an MCP service
 
-Service connections use the Linux session's Secret Service through
-`secret-tool`. Open the system keyring and make that helper available before
-adding a service. Enter the ArcNexus MCP service origin and operator project
-ID, or the Platfolio support API origin and the exact reporter spoke origin.
-For ArcNexus you can also enter its authorized API origin for live receipt
-updates. The assistant sends the supplied operator credential to those two
-configured ArcNexus origins.
-Enter the ArcNexus web origin to open native reviews in the system browser.
+In **MCP services**, enter the complete Streamable HTTP endpoint URL, the
+server-issued token for your user and scope, and instructions describing
+when the Assistant should use the service. Use HTTPS for remote servers.
+Localhost HTTP is available for a disposable simulator. Removing a service
+revokes local access and removes its token from Secret Service.
+
+For example, connect a documentation server with instructions to look up
+current product guides when answering support questions. Ask the Assistant
+to start a task that looks up a guide. It discovers that server's authorized
+tools, validates the arguments to a read-only tool, and uses its result to
+complete the task. The completed task's short result is spoken with the
+microphone closed.
+
+Check that settings lists the endpoint and instructions, preserves the
+service after restart, and never returns its token. Verify a connected test
+service can list tools and execute an allowed read-only call. A missing
+token, invalid arguments, an undeclared tool, or a removed service must
+prevent execution. Exercise a service response that echoes the token and
+verify the response shown to Codex contains no credential.
+
+For MCP work, Codex returns a structured discovery, call, or completion
+decision. The desktop checks each requested tool against the scoped catalog,
+executes admitted calls, and feeds their results back to the task as data.
+This uses ordinary App Server turns with the one embedded executable.
+
+### Configure a platform watch through its adapter
+
+Service connections use the Linux session's Secret Service through GJS and
+the host's libsecret introspection library (`gir1.2-secret-1` on Debian-family
+systems). Unlock the system keyring before adding a service. Watch configuration uses the adapter's operator project
+or reporter scope and authorized service origins. Existing watch bindings
+remain available while the platform identity and discovery contracts are
+being developed.
 Use the service's scoped bearer credential. The settings page clears the
 credential field after submission and the assistant stores the credential
-in Secret Service. Add the exact ArcNexus workflow receipt or Platfolio report
-UUID to watch. The default refresh interval is five minutes. A disconnected
+in Secret Service. Existing watch connections can follow an exact ArcNexus
+workflow receipt or Platfolio report UUID. The default refresh interval is five minutes. A disconnected
 watch stays in the local journal as unavailable.
 
 The assistant reads both services and speaks actionable changes. An
@@ -242,6 +267,77 @@ launching the settings browser automatically. The diagnostic reports
 whether Codex started and a managed account is present without exposing
 account credentials. A trusted development run can use `--codex-home`
 to select an existing approved Codex profile.
+
+## Linux distribution and recovery
+
+GitHub Releases on `fractalsynapse/assistant` is the approved channel after
+acceptance. Use a `desktop-v<version>` tag for the reviewed source revision.
+The release contains the single `assistant-linux-x64` executable and a
+`SHA256SUMS` file. Record the reviewed revision, Codex asset, supported target,
+and acceptance evidence in the release notes. Keep the tested executable
+for upload so the checksum describes the exact accepted bytes.
+
+Run the offline desktop check against the candidate before distribution.
+It launches the file as a regular user in Debian 13 with an empty state
+directory and verifies the embedded Codex identity and notices. Repeat the
+same check after downloading the release. It covers packaging and startup.
+The signed-in, closed-browser acceptance checks establish voice and service
+behavior separately.
+
+```sh
+npm run verify:desktop -- /path/to/assistant-linux-x64
+```
+
+Download both assets to the same directory as a regular user. Verify the
+checksum before setting executable permission and running the diagnostic.
+
+```sh
+sha256sum -c SHA256SUMS
+chmod u+x assistant-linux-x64
+./assistant-linux-x64 --doctor
+./assistant-linux-x64
+```
+
+Stop the current process before replacing the executable. Keep a copy of the
+prior checksummed executable and a private backup of the state directory
+before an upgrade. Restore a matching binary and state backup if an upgrade
+fails. The system keyring and ChatGPT account own their credentials. Reconnect
+services through settings or sign in again if restored state needs credentials.
+
+For unavailable shortcut input, check that `gjs` and a desktop portal with
+Global Shortcuts are present in the user session, then reopen settings and
+approve the shortcut. For unavailable audio, check the selected PipeWire
+devices and `pw-cat`. For an unavailable MCP credential, unlock Secret
+Service and check that GJS can load `Secret` before reconnecting the service.
+
+## Simulated service acceptance
+
+Run the assembled executable with its normal settings gateway and a private
+state directory. Use a disposable Secret Service session, generated speech,
+and loopback simulations of the documented ArcNexus and Platfolio contracts.
+Keep the physical audio devices closed. Use a real managed Codex session to
+exercise transcription and local work. Verify both watches recover across
+restart, one waiting task leaves other work running, ordinary replies target
+exactly the offered request, and a lost response is reconciled without a
+second write. Exercise pause and resume, ArcNexus cursor replay and read
+fallback, and the exact native review URL without submitting a review.
+
+The maintainer deferred live project testing on December 3, 2026. ArcNexus
+operator authentication will use Platfolio platform identity. Platfolio's
+API, MCP, and UI are being reworked. Treat the current bearer-based adapters
+and loopback simulations as integration boundaries. Requalify endpoint
+discovery, identity scopes, credential renewal, the guarded reply contract,
+and review URLs when the platforms are ready. The live checklist stays open.
+
+The combined simulation configures both adapters through the protected
+settings gateway and uses the voice controller's transcript boundary. A
+local task starts while the ArcNexus clarification waits. The spoken replies
+target each fixture's exact request. Platfolio records one write despite a
+lost response. A review command opens the exact fixture review URL without
+submitting a decision, and both watches recover from SQLite after restart.
+Run `node --test apps/desktop/test/combined-watch.test.mjs` after building the
+desktop workspace. Focused adapter tests exercise cursor replay, polling
+fallback, stale requests, and wrong scopes separately.
 
 ## Candidate results
 
@@ -400,3 +496,33 @@ All 50 tests passed. The executable started in offline Debian 13, and a
 test using generated audio opened the first F12 hold silently. A real
 managed Codex task then asked a question with capture closed, received
 the generated answer on a new hold, and finished with the selected color.
+
+### Parallel voice acceptance
+
+On the same executable, generated PCM through the desktop capture adapter
+started a task that asked for a color. With that exact question pending, a
+second task returned `ready`. A spoken status request produced playback and
+left both records intact. The generated reply `green` resumed the first task.
+After a process restart, both task IDs and outcomes were unchanged and the
+microphone state was Off. The test used the embedded managed App Server,
+real SQLite, and simulated shortcut, capture, and playback devices.
+
+### Generic MCP acceptance
+
+The assembled Linux MCP candidate has SHA-256
+`5f46b3d5330a1910102de7864f6547234460e68a6000a02747c540ef06864ad4`.
+It passed the offline desktop verifier. On the Ubuntu host, an isolated
+GNOME Secret Service session stored two required fixture tokens. The
+settings gateway refused a cross-origin write, stopped capture on pause,
+and restored the saved shortcut and both services after restart. With the
+browser closed, generated speech started a real managed Codex task that
+discovered the selected loopback service and called its read-only lookup.
+The result reached the speaker path with capture closed. Removing both
+entries cleared their isolated keyring items.
+
+The GJS libsecret build has SHA-256
+`57c15db188baf25f2e5eef8e0be960582481008de76d1eb590f7d2d62f24d13a`.
+It passed the offline verifier and exercised the same lookup with the host's
+keyring through GJS. An isolated compatibility check read an entry written
+by `secret-tool`, then stored and removed an entry through GJS. This preserves
+existing credentials and uses the host keyring directly.

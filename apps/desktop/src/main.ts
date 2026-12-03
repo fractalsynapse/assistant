@@ -8,6 +8,7 @@ import { acquireWorkerLease } from '@fractalsynapse/agent/sqlite';
 import { Context } from 'cordis';
 import { desktopPlugin } from '../../../plugins/desktop/src/plugin.js';
 import { SettingsStore } from '../../../plugins/desktop/src/settings.js';
+import { mcpPlugin } from '../../../plugins/mcp/src/plugin.js';
 import { watchPlugin } from '../../../plugins/watch/src/plugin.js';
 import { codexExecutable } from './asset.js';
 
@@ -55,6 +56,7 @@ async function main(): Promise<void> {
       path: join(directory, 'watches.sqlite'), cadenceMs: () => settings.current.watchMinutes * 60_000,
       failed: () => report(new Error('Watch reconciliation failed')),
     });
+    await root.use(mcpPlugin, { path: join(directory, 'mcp.sqlite') });
     await root.use(desktopPlugin, {
       stateDirectory: directory, workspace, settings,
       registerShortcut: !values.doctor && !values.announce,

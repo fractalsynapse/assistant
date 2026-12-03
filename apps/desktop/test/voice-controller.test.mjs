@@ -186,6 +186,20 @@ test('a remote action is announced once with capture closed', async () => {
   assert.deepEqual(spoken, ['Platfolio Support report ab12 needs your input. Open the platform to reply.']);
 });
 
+test('the result of completed local work is spoken with the microphone closed', async () => {
+  const spoken = [];
+  const controller = new VoiceController({ list: () => [] }, {
+    async speak(text, current) { if (current()) spoken.push(text); },
+  }, { capture() { assert.fail('A completion opened the microphone'); } }, {
+    enabled: () => true,
+    failure: (error) => { throw error; },
+  });
+  controller.taskChanged({ id: 'task', label: 'Find the release guide', status: 'completed',
+    detail: 'Use version two.', created: 0 });
+  await delay(0);
+  assert.deepEqual(spoken, ['Task Find the release guide finished. Use version two.']);
+});
+
 test('a spoken remote reply names its intent and retains the offered gate at shortcut press', async () => {
   const spoken = [];
   const answers = [];

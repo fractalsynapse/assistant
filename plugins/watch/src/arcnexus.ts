@@ -1,6 +1,5 @@
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { isRecord } from '../../codex/src/protocol.js';
+import { useMcpClient } from '../../mcp/src/client.js';
 import type { TimelinePoint, WatchAdapter, WatchRequest, WatchSnapshot } from './contracts.js';
 import { ArcNexusFeed, decodeCursor, verifiedCursor } from './arcnexus-feed.js';
 import { authorization, exactId, readSignal, requiredText, trustedOrigin, type Credential } from './remote-http.js';
@@ -84,24 +83,11 @@ export class ArcNexusWatch implements WatchAdapter {
               args: Record<string, unknown>, cancellation: AbortSignal): Promise<unknown> {
     const signal = readSignal(cancellation);
     const bearer = await authorization(this.credential, signal);
-    const transport = new StreamableHTTPClientTransport(this.#endpoint, {
-      requestInit: { headers: { authorization: bearer } },
-      fetch: (input, init) => {
-        const url = input instanceof Request ? input.url : String(input);
-        if (url !== this.#endpoint.href) throw new Error('MCP endpoint changed');
-        const active = init?.signal ? AbortSignal.any([signal, init.signal]) : signal;
-        return this.#http(input, { ...init, signal: active, redirect: 'error' });
-      },
-    });
-    const client = new Client({ name: 'assistant-desktop', version: '0.1.0' });
-    try {
-      await client.connect(transport, { signal });
+    return useMcpClient(this.#endpoint, bearer, signal, this.#http, async (client) => {
       const result = await client.callTool({ name: tool, arguments: args }, undefined, { signal });
       if (result.isError) throw new Error('ArcNexus operation unavailable');
       return result.structuredContent;
-    } finally {
-      await client.close();
-    }
+    });
   }
 }
 

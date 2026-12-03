@@ -40,19 +40,18 @@ export const page = `<!doctype html>
     <label class="check"><input type="checkbox" id="paused"> Pause the assistant</label>
     <button type="submit">Save settings</button>
   </form>
-  <section id="connections" hidden>
-    <h2>Service connections</h2>
+  <section id="mcp-services" hidden>
+    <h2>MCP services</h2>
     <form id="connect">
-      <label for="product">Platform</label><select id="product"><option value="arcnexus">ArcNexus</option><option value="platfolio">Platfolio</option></select>
-      <label for="service-origin">Service origin</label><input id="service-origin" type="url" required>
-      <div id="arc-origins">
-        <label for="feed-origin">ArcNexus API origin for live updates</label><input id="feed-origin" type="url">
-        <label for="web-origin">ArcNexus web origin for native reviews</label><input id="web-origin" type="url">
-      </div>
-      <label for="service-scope">Project ID or spoke origin</label><input id="service-scope" required>
-      <label for="service-secret">Scoped bearer credential</label><input id="service-secret" type="password" autocomplete="off" required>
-      <button type="submit">Connect</button>
+      <label for="mcp-url">MCP server URL</label><input id="mcp-url" type="url" maxlength="2048" required>
+      <label for="mcp-token">Authentication token</label><input id="mcp-token" type="password" autocomplete="off" maxlength="4096" required>
+      <label for="mcp-instructions">Agent instructions</label><textarea id="mcp-instructions" rows="3" maxlength="2000"></textarea>
+      <button type="submit">Add service</button>
     </form>
+    <ul id="mcp-list"></ul>
+  </section>
+  <section id="connections" hidden>
+    <h2>Watches</h2>
     <form id="watch">
       <label for="connection">Connection</label><select id="connection" required></select>
       <label for="watched-task">Workflow or report ID</label><input id="watched-task" required>
@@ -74,6 +73,7 @@ if (fragment) {
 }
 const token = sessionStorage.getItem('assistant-settings') || '';
 const valueFields = ['shortcut', 'voice', 'persona'];
+let renderedServices;
 async function request(path, method, body) {
   const response = await fetch(path, {
     method,
@@ -92,15 +92,38 @@ async function request(path, method, body) {
   link.hidden = !state.status.loginUrl;
   if (state.status.loginUrl) link.href = state.status.loginUrl;
   else link.removeAttribute('href');
+  if (state.mcp) updateServices(state.mcp);
   if (state.remote) updateConnections(state.remote);
   return state.settings;
 }
+function updateServices(services) {
+  field('mcp-services').hidden = false;
+  const snapshot = JSON.stringify(services);
+  if (snapshot === renderedServices) return;
+  renderedServices = snapshot;
+  field('mcp-list').replaceChildren(...services.map(({ id, url, instructions, unavailable }) => {
+    const item = document.createElement('li');
+    const name = document.createElement('div');
+    name.textContent = url + (unavailable ? ' · Unavailable' : '');
+    const context = document.createElement('p');
+    context.textContent = instructions;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Remove';
+    remove.setAttribute('aria-label', 'Remove ' + url);
+    remove.onclick = () => request('/api/mcp-services/remove', 'POST', { id })
+      .then(() => { field('message').textContent = 'Removed'; }, report);
+    item.append(name);
+    if (instructions) item.append(context);
+    item.append(remove);
+    return item;
+  }));
+}
 function updateConnections(remote) {
-  field('connections').hidden = false;
+  field('connections').hidden = !remote.connections.length && !remote.watches.length;
   const connections = field('connection');
   const selected = connections.value;
-  connections.replaceChildren(...remote.connections.map(({ id, kind, scope }) =>
-    new Option((kind === 'arcnexus' ? 'ArcNexus' : 'Platfolio') + ' · ' + scope, id)));
+  connections.replaceChildren(...remote.connections.map(({ id, scope }) => new Option(scope, id)));
   if (remote.connections.some(({ id }) => id === selected)) connections.value = selected;
   field('watch').hidden = !remote.connections.length;
   field('watches').replaceChildren(...remote.watches.map(({ source, label, status }) => {
@@ -132,16 +155,14 @@ for (const action of ['sign-in', 'sign-out']) {
 field('connect').addEventListener('submit', (event) => {
   event.preventDefault();
   const input = {
-    kind: field('product').value, origin: field('service-origin').value,
-    scope: field('service-scope').value, credential: field('service-secret').value,
+    url: field('mcp-url').value, token: field('mcp-token').value,
+    instructions: field('mcp-instructions').value,
   };
-  if (input.kind === 'arcnexus' && field('feed-origin').value) input.feedOrigin = field('feed-origin').value;
-  if (input.kind === 'arcnexus' && field('web-origin').value) input.webOrigin = field('web-origin').value;
-  field('service-secret').value = '';
-  request('/api/connections', 'POST', input).then(() => { field('message').textContent = 'Connected'; }, report);
-});
-field('product').addEventListener('change', () => {
-  field('arc-origins').hidden = field('product').value !== 'arcnexus';
+  field('mcp-token').value = '';
+  request('/api/mcp-services', 'POST', input).then(() => {
+    field('connect').reset();
+    field('message').textContent = 'Service added';
+  }, report);
 });
 field('watch').addEventListener('submit', (event) => {
   event.preventDefault();

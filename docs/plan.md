@@ -199,6 +199,8 @@ See [Phase 5 acceptance](checklist.md#phase-5-replies-and-combined-workflow).
    executable through the agreed channel. Verify each delivered artifact by
    installing, pulling and running, or downloading and launching it through
    its normal consumer entry point.
+   GitHub Releases on `fractalsynapse/assistant` is the Linux channel approved
+   after live acceptance.
 3. Record released versions and observed availability, and complete the MVP
    checklist from evidence. Record residual limitations and keep future
    increments in the knowledge base. Shared contract test coverage, local
