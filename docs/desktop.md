@@ -388,6 +388,38 @@ Run `node --test apps/desktop/test/combined-watch.test.mjs` after building the
 desktop workspace. Focused adapter tests exercise cursor replay, polling
 fallback, stale requests, and wrong scopes separately.
 
+### Packaged combined simulation
+
+The reproducible Linux executable with SHA-256
+`871ffa56264843771b90732b51bf7c971340e3c5050a7c2c5eae47cc4e8a7831`
+ran the combined simulated journey on December 3, 2026. The original
+settings gateway used an isolated Secret Service session for the fixture
+tokens. The embedded App Server used an isolated copy of the authorized
+managed sign-in for real transcription, local Codex work, and synthesized
+voice. A keyboard fixture supplied F12 events and generated speech. A
+speaker fixture counted audible PCM while the mic gate was closed.
+
+Both watches stayed active while an independent Codex task returned
+`ready`. ArcNexus's simulated timeline stream disconnected. The packaged
+adapter used its MCP read fallback and presented the advanced cursor after
+reconnect. The ArcNexus clarification received exactly one ordinary reply
+against its gate.
+
+Pausing and resuming triggered reconciliation of the Platfolio report.
+The guarded reporter fixture recorded the exact reply and closed its
+connection before sending the response. The packaged adapter found the
+operation in the report history and sent no second write. A later ArcNexus
+receipt hint exposed a structured review. The spoken command resolved the
+exact native review URL, which a test launcher captured. No review decision
+was submitted and no browser process was opened by the fixture.
+
+The managed task then discovered and invoked one read-only tool on a
+separate authenticated loopback MCP server. Its result matched the fixture.
+Restarting the executable recovered both exact watch IDs and their statuses
+with the microphone gate closed. The test left the physical audio devices
+closed and used simulated partner endpoints. Live identities and protocols
+remain unqualified.
+
 ## Candidate results
 
 On December 3, 2026, the Linux x86-64 candidate was built with

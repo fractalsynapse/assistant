@@ -59,5 +59,7 @@ Independent builds matched byte for byte and passed the offline launch
 in Debian 13. The [disconnect candidate](desktop.md#disconnect-and-credential-cleanup-acceptance)
 qualified simulated token cleanup. The
 [audio candidate](desktop.md#playback-and-interruption-acceptance) qualified
-generated-speech interruption. Physical playback clarity, live ArcNexus and
+generated-speech interruption. The reproducible binary also passed the
+[packaged combined simulation](desktop.md#packaged-combined-simulation)
+with managed Codex, generated speech, and loopback services. Physical playback clarity, live ArcNexus and
 Platfolio checks, and GitHub publication remain pending.
