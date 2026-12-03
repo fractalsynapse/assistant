@@ -2,9 +2,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import Opus from 'opusscript';
 import { MediaStreamTrack, RTCPeerConnection, RtpHeader, RtpPacket, type RTCDataChannel } from 'werift';
 import type { AudioDevice } from './audio.js';
+import { voiceFrameMs, voiceFrameSamples, voiceSampleRate, type VoiceInput } from './voice-input.js';
 
 const silence = Buffer.from([0xf8, 0xff, 0xfe]);
-const frameSamples = 960;
 
 export class VoicePeer {
   readonly #peer = new RTCPeerConnection({ iceServers: [], iceUseIpv6: false });
@@ -12,17 +12,20 @@ export class VoicePeer {
   readonly #channel: RTCDataChannel;
   readonly #encoder: Opus;
   readonly #decoder: Opus;
-  readonly #input: Buffer[] = [];
   #interval: ReturnType<typeof setInterval> | undefined;
   #closed = false;
   #playbackAllowed = false;
   #sequence = 0;
   #timestamp = 0;
 
-  constructor(private readonly audio: AudioDevice, private readonly fault: (error: Error) => void) {
+  constructor(
+    private readonly audio: AudioDevice,
+    private readonly fault: (error: Error) => void,
+    private readonly input: VoiceInput,
+  ) {
     // The bundled executable uses the self-contained codec instead of a separate WASM file.
-    this.#encoder = new Opus(48000, 1, Opus.Application.VOIP, { wasm: false });
-    this.#decoder = new Opus(48000, 2, Opus.Application.AUDIO, { wasm: false });
+    this.#encoder = new Opus(voiceSampleRate, 1, Opus.Application.VOIP, { wasm: false });
+    this.#decoder = new Opus(voiceSampleRate, 2, Opus.Application.AUDIO, { wasm: false });
     this.#peer.addTrack(this.#track);
     this.#channel = this.#peer.createDataChannel('oai-events');
     this.#peer.onTrack.subscribe((track) => track.onReceiveRtp.subscribe((packet) => {
@@ -59,18 +62,8 @@ export class VoicePeer {
       }
     }
     signal.throwIfAborted();
-    this.#interval = setInterval(() => this.#send(), 20);
+    this.#interval = setInterval(() => this.#send(), voiceFrameMs);
     this.#interval.unref();
-  }
-
-  startCapture(): void {
-    this.#input.length = 0;
-  }
-
-  feed(frame: Buffer): void {
-    if (this.#closed || frame.length !== frameSamples * 2) return;
-    if (this.#input.length >= 60) this.#input.shift();
-    this.#input.push(frame);
   }
 
   allowPlayback(): void {
@@ -86,7 +79,6 @@ export class VoicePeer {
     if (this.#closed) return;
     this.#closed = true;
     clearInterval(this.#interval);
-    this.#input.length = 0;
     this.interrupt();
     try {
       await this.#peer.close();
@@ -98,13 +90,14 @@ export class VoicePeer {
 
   #send(): void {
     try {
-      const frame = this.#input.shift();
-      const payload = frame ? this.#encoder.encode(frame, frameSamples) : silence;
-      this.#sequence = (this.#sequence + 1) & 0xffff;
-      this.#timestamp = (this.#timestamp + frameSamples) >>> 0;
-      this.#track.writeRtp(new RtpPacket(new RtpHeader({
-        sequenceNumber: this.#sequence, timestamp: this.#timestamp, ssrc: 1,
-      }), payload));
+      this.input.send((frame) => {
+        const payload = frame ? this.#encoder.encode(frame, voiceFrameSamples) : silence;
+        this.#sequence = (this.#sequence + 1) & 0xffff;
+        this.#timestamp = (this.#timestamp + voiceFrameSamples) >>> 0;
+        this.#track.writeRtp(new RtpPacket(new RtpHeader({
+          sequenceNumber: this.#sequence, timestamp: this.#timestamp, ssrc: 1,
+        }), payload));
+      });
     } catch (error) {
       this.fault(error instanceof Error ? error : new Error('Voice capture failed'));
     }

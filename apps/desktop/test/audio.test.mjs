@@ -4,6 +4,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { RTCPeerConnection } from 'werift';
+import { VoiceInput } from '../dist/plugins/desktop/src/voice-input.js';
 import { promisify } from 'node:util';
 import { VoicePeer } from '../dist/plugins/desktop/src/webrtc.js';
 
@@ -103,7 +105,7 @@ test('speaker preserves short bursts under backpressure and clears the bounded q
 
 test('a second announcement preserves playback until speech interrupts it', async () => {
   let stops = 0;
-  const peer = new VoicePeer({ interrupt() { stops++; } }, (error) => { throw error; });
+  const peer = new VoicePeer({ interrupt() { stops++; } }, (error) => { throw error; }, new VoiceInput());
   try {
     peer.allowPlayback();
     peer.allowPlayback();
@@ -112,5 +114,60 @@ test('a second announcement preserves playback until speech interrupts it', asyn
     assert.equal(stops, 1);
   } finally {
     await peer.close();
+  }
+});
+
+test('discarded capture does not send buffered audio on the next hold', async () => {
+  const input = new VoiceInput();
+  const frame = Buffer.alloc(1920);
+  input.feed(frame);
+  const settled = assert.rejects(input.drain(), /stopped before all audio was sent/);
+  input.discard();
+  await settled;
+  input.reset();
+  input.send((value) => assert.equal(value, undefined));
+  input.feed(frame);
+  input.send((value) => assert.equal(value, frame));
+  assert.equal(input.drain(), undefined);
+});
+
+test('a WebRTC peer preserves captured audio queued before connection', {
+  timeout: 10000,
+}, async () => {
+  const input = new VoiceInput();
+  const errors = [];
+  const sender = new VoicePeer({ interrupt() {} }, (error) => errors.push(error), input);
+  const receiver = new RTCPeerConnection({ iceServers: [], iceUseIpv6: false });
+  const packets = Promise.withResolvers();
+  const silence = Buffer.from([0xf8, 0xff, 0xfe]);
+  const tone = Buffer.alloc(1920);
+  for (let sample = 0; sample < 960; sample++) {
+    tone.writeInt16LE(Math.round(6000 * Math.sin(2 * Math.PI * 900 * sample / 48000)), sample * 2);
+  }
+  let frames = 0;
+  let captured = 0;
+  receiver.onTrack.subscribe((track) => track.onReceiveRtp.subscribe(({ payload }) => {
+    if (!payload.equals(silence)) captured++;
+    if (++frames === 100) packets.resolve();
+  }));
+  const signal = AbortSignal.timeout(8000);
+  const timedOut = () => packets.reject(signal.reason);
+  signal.addEventListener('abort', timedOut, { once: true });
+  const reception = Promise.allSettled([packets.promise]);
+  try {
+    const offer = await sender.offer(signal);
+    for (let frame = 0; frame < 90; frame++) input.feed(tone);
+    const drained = input.drain();
+    await receiver.setRemoteDescription({ type: 'offer', sdp: offer });
+    await receiver.setLocalDescription(await receiver.createAnswer());
+    await sender.connect(receiver.localDescription.sdp, signal);
+    await drained;
+    const [result] = await reception;
+    assert.equal(result.status, 'fulfilled');
+    assert.equal(captured, 90);
+    assert.deepEqual(errors, []);
+  } finally {
+    signal.removeEventListener('abort', timedOut);
+    await Promise.all([sender.close(), receiver.close()]);
   }
 });

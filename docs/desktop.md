@@ -75,6 +75,31 @@ filter qualifies local speech onset. Keep a rolling 240 ms of audio locally
 until speech starts, then send the unfiltered lead-in and stream through pauses
 until release.
 
+### Capture during connection startup
+
+Capture begins while the voice connection opens. Keep accepted frames in
+their original order through negotiation, within the shortcut's 15-second
+hold limit. Releasing F12 closes the microphone immediately. The transport may
+still send already captured frames. Wait for that queue to drain before
+dispatching any transcript from the hold. A canceled capture or failed
+connection discards the queue and releases the pending turn.
+
+For transport acceptance, queue 90 frames before connecting the WebRTC peer
+and verify the remote peer receives all 90. The prior 60-frame queue delivered
+only 60 under those conditions. For controller acceptance, release the shortcut
+before the media queue drains. Verify the microphone closes on release, an
+early final cannot dispatch a task while audio is pending, and cancellation
+cannot dispatch that turn when the transport later settles.
+
+On December 3, 2026, the fixed transport delivered all 90 captured frames
+to the receiving WebRTC peer. A separate development gateway test delayed
+signaling to managed Codex by four seconds. A 2.9-second simulated F12 hold
+closed capture before signaling resumed. The generated command then
+completed one Codex task and played its response with capture closed.
+The controlled delay test used the pinned companion and simulated input
+and output adapters. The single-file candidate separately passed a managed
+generated-command run using its default embedded App Server.
+
 ### Incomplete transcript recovery
 
 Some App Server v3 turns emit user transcript fragments and a client

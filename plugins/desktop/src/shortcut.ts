@@ -5,6 +5,7 @@ import { isRecord } from '../../codex/src/protocol.js';
 import { shortcutBinding } from './shortcut-binding.js';
 import { ensureShortcutIdentity, shortcutAppId } from './shortcut-identity.js';
 import { shortcutPortalProgram } from './shortcut-portal.js';
+import { maximumVoiceHoldMs } from './voice-input.js';
 
 export class ShortcutGate {
   #pressed = false;
@@ -12,7 +13,7 @@ export class ShortcutGate {
 
   constructor(
     private readonly change: (held: boolean, close?: 'released' | 'cancelled' | 'timeout') => void,
-    private readonly maximumHoldMs = 15_000,
+    private readonly maximumHoldMs = maximumVoiceHoldMs,
   ) {}
 
   receive(held: boolean): void {
