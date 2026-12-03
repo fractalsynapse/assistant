@@ -46,7 +46,7 @@ A second independent managed account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`a91282541cb9b1d8be1fc71e8162279693b0e5a83aa7b34e96ac276d50bbf157`.
+`e588e8f2881e9983d77f0ce8b5be97bc5f807520ea55902688f11b08a1e62297`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -56,8 +56,10 @@ See [desktop setup and permissions](desktop.md#build-and-start-the-local-candida
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
 The current candidate passed offline launch in Debian 13 and verified
+[pending sign-in and account refresh](desktop.md#account-refresh-at-sign-in-completion).
+The prior candidate verified
 [reply confirmation from a terminal report](desktop.md#confirm-a-reply-when-the-report-closes)
-with managed Codex and loopback Platfolio. The previous candidate announced a
+with managed Codex and loopback Platfolio. The watch access candidate announced a
 lost watch connection, restored watch records after upgrade, completed a
 sibling watch, and deduplicated the access notice after restart. See
 [watch access notices](desktop.md#when-a-watched-service-denies-access).

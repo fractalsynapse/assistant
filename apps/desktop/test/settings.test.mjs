@@ -57,6 +57,44 @@ test('managed sign-in exposes its pending link when the browser launch fails', a
   desktop.close();
 });
 
+test('the settings account follows sign-in completion even when an older read is pending', async (context) => {
+  const folder = await mkdtemp(join(tmpdir(), 'assistant-login-refresh-'));
+  context.after(() => rm(folder, { force: true, recursive: true }));
+  const oldRead = Promise.withResolvers();
+  let notify;
+  let reads = 0;
+  const url = 'https://auth.openai.com/authorize?state=refresh-fixture';
+  const desktop = new DesktopAccount({
+    signal: new AbortController().signal,
+    onNotification(listener) { notify = listener; return () => {}; },
+    async request(method) {
+      if (method === 'account/login/start') return { type: 'chatgpt', loginId: 'current-login', authUrl: url };
+      assert.equal(method, 'account/read');
+      if (++reads === 1) return oldRead.promise;
+      return { account: { type: 'chatgpt' } };
+    },
+  }, () => {}, async () => {});
+  context.after(() => desktop.close());
+  const settings = await serveSettings(await SettingsStore.open(join(folder, 'settings.json')), {
+    status: () => ({ account: desktop.status, loginUrl: desktop.loginUrl }),
+    change() {}, signIn: () => desktop.signIn(), signOut: () => desktop.signOut(),
+  });
+  context.after(() => settings.close());
+  const { origin, hash } = new URL(settings.url);
+  const headers = { origin, authorization: 'Bearer ' + hash.slice(1) };
+  const browser = await fetch(origin + '/api/sign-in', { method: 'POST', headers });
+  assert.deepEqual((await browser.json()).status, { account: 'Finish sign-in in your browser', loginUrl: url });
+  const stale = desktop.refresh();
+  notify({ method: 'account/login/completed', params: { loginId: 'current-login', success: true } });
+  const accountStatus = async () => (await (await fetch(origin + '/api/settings', { headers })).json()).status;
+  assert.deepEqual(await accountStatus(), { account: 'Signed in' });
+  oldRead.resolve({ account: null });
+  await stale;
+  assert.deepEqual(await accountStatus(), { account: 'Signed in' });
+  assert.equal(reads, 2);
+  assert.equal(desktop.managed, true);
+});
+
 test('sign-out waits for credential cleanup and restores verified status after failure', async (context) => {
   const home = await mkdtemp(join(tmpdir(), 'assistant-logout-settings-'));
   context.after(() => rm(home, { force: true, recursive: true }));

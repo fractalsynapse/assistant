@@ -26,6 +26,8 @@ export class DesktopAccount {
     this.#stop = server.onNotification(({ method, params }) => {
       if (!this.#signingOut && (method === 'account/updated' || method === 'account/login/completed')) {
         if (method === 'account/login/completed' && isRecord(params) && params.success === false) this.#loginUrl = undefined;
+        // The notification can supersede an account snapshot still in flight.
+        this.#reading = undefined;
         void this.refresh().catch(() => {});
       }
     });
