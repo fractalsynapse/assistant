@@ -94,14 +94,19 @@ export class ArcNexusWatch implements WatchAdapter {
 
   async #timeline(feed: ArcNexusFeed, execution: string, cursor: string | undefined,
                   receive: (point: TimelinePoint) => void, signal: AbortSignal): Promise<void> {
+    let after = decodeCursor(cursor, this.scope, execution);
+    const advance = (point: TimelinePoint) => {
+      if (after && BigInt(point.sequence) <= BigInt(after.sequence)) return;
+      after = { project: this.scope, execution, sequence: point.sequence };
+      receive(point);
+    };
     try {
-      await feed.timeline(execution, cursor, receive, signal);
+      await feed.timeline(execution, cursor, advance, signal);
     } catch {
       signal.throwIfAborted();
-      const after = decodeCursor(cursor, this.scope, execution);
       const batch = await this.#call('read_execution_timeline', { execution, ...(after ? { after } : {}) }, signal);
       const next = isRecord(batch) ? verifiedCursor(batch.through, this.scope, execution) : undefined;
-      if (next) receive({ cursor: Buffer.from(JSON.stringify(next)).toString('base64url'), sequence: next.sequence });
+      if (next) advance({ cursor: Buffer.from(JSON.stringify(next)).toString('base64url'), sequence: next.sequence });
     }
   }
 

@@ -49,7 +49,7 @@ account remains pending.
 ## Linux desktop candidate
 
 The current local candidate has SHA-256
-`ec6955a1d8ef961210a2be98b97b1eb4225c7de106689045cca7ecf97d444643`.
+`2935c4a9dfc1e2a2d54c5a1fb4cbf8cf76528934a0aca66dbc8a4a6adb173697`.
 It embeds Codex App Server 0.171.0-alpha.13 as its sole companion executable.
 The system browser handles settings and ChatGPT sign-in. Hold F12 to talk.
 Task announcements can play with the microphone closed. The candidate runs
@@ -59,6 +59,8 @@ See [desktop setup and permissions](desktop.md#build-and-start-the-local-candida
 [playback acceptance](desktop.md#playback-and-interruption-acceptance), and
 [distribution and recovery](desktop.md#linux-distribution-and-recovery).
 The current candidate passed the
+[ArcNexus web proxy recovery rehearsal](desktop.md#recover-through-the-arcnexus-web-proxy).
+The preceding candidate passed the
 [shared ArcNexus web gateway rehearsal](desktop.md#shared-arcnexus-web-gateway-rehearsal).
 The preceding candidate passed the
 [paired local reference gateways rehearsal](desktop.md#paired-local-reference-gateways)

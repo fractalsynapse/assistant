@@ -52,7 +52,10 @@ export class ArcNexusFeed {
     }
     const parser = createParser({
       maxBufferSize: 128 * 1024,
-      onEvent: event,
+      onEvent(frame) {
+        if (frame.event === 'gateway-unavailable') throw new Error('ArcNexus feed unavailable');
+        event(frame);
+      },
       onError(error) {
         if (error.type === 'max-buffer-size-exceeded') throw new Error('ArcNexus event exceeded the read limit');
       },

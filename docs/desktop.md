@@ -612,6 +612,28 @@ and execution. Resume the authorized feed with `Last-Event-ID` and use the
 MCP timeline read when the stream is unavailable. Treat observations as
 refresh hints. Test restart and reconnect, a cursor from another execution,
 replayed events, and exact receipt reconciliation without an audio session.
+The ArcNexus Web proxy can report an upstream failure as a
+`gateway-unavailable` event inside a successful HTTP stream. Exercise that
+case after a newer observation, then verify the MCP fallback starts from
+the newest verified cursor and the next stream resumes at the recovered
+position.
+
+#### Recover through the ArcNexus web proxy
+
+On December 3, 2026, the standalone Linux candidate
+`2935c4a9dfc1e2a2d54c5a1fb4cbf8cf76528934a0aca66dbc8a4a6adb173697`
+followed a retained execution through the local ArcNexus `ca3070f` web,
+API and MCP gateways with PostgreSQL 18.7. The desktop used the normal
+three-field MCP setup and persisted the initial timeline cursor. The
+fixture disconnected the timeline and wrote an observation before the
+next connection. The actual Web proxy converted a forced upstream 503
+into a `gateway-unavailable` event. The desktop read the missing
+observation through MCP from the stored cursor, saved the new cursor,
+and sent that value on the next timeline connection. The microphone
+and voice session stayed idle. The adapter regression also verified that
+an observation arriving before the outage advances the fallback cursor
+and that an earlier replay cannot move it backwards. Deployed gateway
+acceptance remains open.
 
 ## Build and start the local candidate
 
