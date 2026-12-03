@@ -234,9 +234,9 @@ This uses ordinary App Server turns with the one embedded executable.
 
 ### Configure a platform watch through its adapter
 
-Service connections use the Linux session's Secret Service through
-`secret-tool`. Open the system keyring and make that helper available before
-adding a service. Watch configuration uses the adapter's operator project
+Service connections use the Linux session's Secret Service through GJS and
+the host's libsecret introspection library (`gir1.2-secret-1` on Debian-family
+systems). Unlock the system keyring before adding a service. Watch configuration uses the adapter's operator project
 or reporter scope and authorized service origins. Existing watch bindings
 remain available while the platform identity and discovery contracts are
 being developed.
@@ -308,7 +308,7 @@ For unavailable shortcut input, check that `gjs` and a desktop portal with
 Global Shortcuts are present in the user session, then reopen settings and
 approve the shortcut. For unavailable audio, check the selected PipeWire
 devices and `pw-cat`. For an unavailable MCP credential, unlock Secret
-Service and check `secret-tool` before reconnecting the service.
+Service and check that GJS can load `Secret` before reconnecting the service.
 
 ## Simulated service acceptance
 
@@ -519,3 +519,10 @@ browser closed, generated speech started a real managed Codex task that
 discovered the selected loopback service and called its read-only lookup.
 The result reached the speaker path with capture closed. Removing both
 entries cleared their isolated keyring items.
+
+The GJS libsecret build has SHA-256
+`57c15db188baf25f2e5eef8e0be960582481008de76d1eb590f7d2d62f24d13a`.
+It passed the offline verifier and exercised the same lookup with the host's
+keyring through GJS. An isolated compatibility check read an entry written
+by `secret-tool`, then stored and removed an entry through GJS. This preserves
+existing credentials and uses the host keyring directly.
