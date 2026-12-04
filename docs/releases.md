@@ -3,6 +3,14 @@
 Use the exact version or digest when installing and reviewing a release.
 The [MVP checklist](checklist.md) records acceptance and open checks.
 
+## Agent adoption skill 0.1.0
+
+The skill covers embedding the published package, reusing the Codex App Server
+transport, and operating the published worker image. The release contains
+`adopt-fractalsynapse-agent.zip` and `SHA256SUMS`. Extract the skill directory
+into a location supported by the consuming agent environment and keep its
+references next to `SKILL.md`. [Skill source](../skills/adopt-fractalsynapse-agent/SKILL.md) · [Download and checksum](https://github.com/fractalsynapse/assistant/releases/tag/agent-skill-v0.1.0)
+
 ## Resume live acceptance
 
 Live desktop acceptance is the next release priority. The second managed

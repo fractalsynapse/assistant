@@ -1,0 +1,3 @@
+interface:
+  display_name: "Adopt the Fractal Synapse Agent Framework"
+  short_description: "Embed the agent package or deploy the worker image"
