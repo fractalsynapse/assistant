@@ -104,7 +104,7 @@ applicable acceptance cases before implementing the behavior.
 | P3.1, P3.4, P5.2–P5.4 | Partial | Linux candidate `sha256:a66cc3f0a2648c092fef3946fee8ce4d5da87fd6671bde827595505a66f11f4d` and Platfolio `codex/support-exact-question` | Protocol fixtures, isolated Platfolio gateway, Debian 13, and Postgres 18.7, December 3, 2026 | Verified timeline cursors and the review URL at the gateway. The Platfolio guard rejected a racing change and replayed the accepted reply in both supported stores. Live combined acceptance remains open. | [Connector completion candidate](desktop.md#connector-completion-candidate) |
 | P5.3 | Simulated on the packaged binary | Linux candidate `sha256:54ad62f9fbe509ae536739052e73496a548ca0caef1b7ee6f8ecf0a8f97c0197` | Managed Codex, generated audio, isolated Secret Service, and loopback Platfolio, December 3, 2026 | Stopped the desktop after the fixture accepted a guarded reply and before it returned a response. Restart confirmed the exact receipt and spoke once with the mic closed. A second restart produced no replay. | [Recover a reply interrupted by restart](desktop.md#recover-a-reply-interrupted-by-restart) |
 | P5.3 | Simulated on the packaged binary | Linux candidate `sha256:a91282541cb9b1d8be1fc71e8162279693b0e5a83aa7b34e96ac276d50bbf157` | Managed Codex, generated audio, isolated Secret Service, and loopback Platfolio, December 3, 2026 | Recovered the exact reply from a terminal report after a dropped write response and one failed read. The terminal notice reached the simulated speaker with capture closed. Restart made no further read or write. | [Confirm a reply when the report closes](desktop.md#confirm-a-reply-when-the-report-closes) |
-| P6.1 | Partial | Linux candidate `sha256:871ffa56264843771b90732b51bf7c971340e3c5050a7c2c5eae47cc4e8a7831` | Independent Linux source builds and offline Debian 13, December 3, 2026 | Matching candidate bytes and an offline launch verified. Release review still depends on the outstanding live acceptance and worker identity checks. | [Linux release candidate](releases.md#linux-desktop-candidate) |
+| P6.1 | Partial | Linux candidate `sha256:871ffa56264843771b90732b51bf7c971340e3c5050a7c2c5eae47cc4e8a7831` | Independent Linux source builds and offline Debian 13, December 3, 2026 | Matching candidate bytes and an offline launch verified. Live desktop acceptance remains open. | [Linux release candidate](releases.md#linux-desktop-candidate) |
 | P6.2 | Passed | Release notes, architecture index and runbooks | Public npm on Node.js 22.13.0 and 24.23.0, published worker on Compose v5.6.0, offline Debian 13 desktop candidate, December 3, 2026 | Verified the linked package and worker identities, sample profile, exact worker backup and restore, offline candidate check, and documentation links. | [Release and candidate notes](releases.md) |
 | P6.3 | Passed | `@fractalsynapse/agent@0.1.0`, source `b43bcb7613b9d1eb2e7652fd4a2cd734a81811e9` | Public npm and clean consumer, December 3, 2026 | Verified the registry integrity against the reviewed tarball and installed without registry credentials. The strict TypeScript consumer processed versioned work. | [npm release](foundation-evidence.md#npm-010-release) |
 | P6.4 | Passed | `worker-v0.1.1`, GHCR digest `sha256:e69207c111be7885ec044c8e9203b92cf3b6f7560be845bfd73f839a84db1d56` | GitHub Actions, GHCR, and local Docker Compose, December 3, 2026 | Verified the trust bundle, embedded App Server, and two fixture profiles on the pulled image. Independently ran a managed Codex task and verified the exact receipt after a local Compose restart. | [Worker release evidence](foundation-evidence.md#worker-011-release) |
@@ -282,6 +282,10 @@ applicable acceptance cases before implementing the behavior.
 
 ## Phase 4. Worker and downstream adoption
 
+The independent managed account portion of P4.1 and P4.2 is a lower-priority
+worker follow-up. Desktop release review uses desktop acceptance and can proceed
+on its own schedule.
+
 - [ ] **P4.1. Worker gateway and profiles.** Pull or load one candidate OCI
   image by immutable identity. Run two meaningfully different profiles
   with separate credentials and state. Each reaches readiness and processes
@@ -349,7 +353,8 @@ applicable acceptance cases before implementing the behavior.
 - [ ] **P6.1. Review the pinned candidate.** Check the ordered delivery loop,
   architecture and code standards, first-party line limit, gateway wiring,
   shared contracts, cross-scope safeguards, and the evidence for Phases
-  0–5. Record review disposition and rerun applicable checks after changes.
+  0–5 applicable to the artifact under review. Record review disposition
+  and rerun applicable checks after changes.
 - [x] **P6.2. Complete the knowledge base.** Link the package API and
   compatibility reference, profile schema, hosted deployment runbook,
   desktop install and permissions guidance, troubleshooting, rollback or

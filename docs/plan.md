@@ -54,7 +54,7 @@ reusable behavior from the reference checkouts.
 | **3. Remote watch and status** | Phase 2 voice and task service. Access qualification for each connector. | Live read or watch path for both services, with durable recovery and source-labelled alerts. |
 | **4. Worker and downstream adoption** | Phase 1 | Worker candidate, two qualified profiles, and evidence from downstream-compatible compositions. |
 | **5. Replies and combined workflow** | Phases 2 and 3. Exact-input and authentication guarantees for writes. | The live ask, answer, resume, and announce loop across local work and both platforms. |
-| **6. Review, release, and verify** | All required acceptance for Phases 0–5 and applicable release authorization | Published artifact identities, verified consumer entry points, and operating guidance. |
+| **6. Review, release, and verify** | Acceptance for the artifact under review and applicable release authorization | Published artifact identities, verified consumer entry points, and operating guidance. |
 
 ## Phase 0. Baseline and qualification
 
@@ -205,7 +205,8 @@ See [Phase 5 acceptance](checklist.md#phase-5-replies-and-combined-workflow).
    installing, pulling and running, or downloading and launching it through
    its normal consumer entry point.
    GitHub Releases on `fractalsynapse/assistant` is the Linux channel approved
-   after live acceptance.
+   after live desktop acceptance. The second managed worker account check
+   remains a lower-priority follow-up in Phase 4.
 3. Record released versions and observed availability, and complete the MVP
    checklist from evidence. Record residual limitations and keep future
    increments in the knowledge base. Shared contract test coverage, local
