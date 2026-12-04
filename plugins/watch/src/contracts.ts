@@ -42,6 +42,13 @@ export interface WatchAdapter {
   resolveReview?(id: string, request: WatchRequest, signal: AbortSignal): Promise<{ url: string } | { snapshot: WatchSnapshot }>;
 }
 
+export interface WatchReplyOffer {
+  token: string;
+  text: string;
+  source: string;
+  offered: boolean;
+}
+
 export interface WatchStatus {
   identity: WatchIdentity;
   source: string;

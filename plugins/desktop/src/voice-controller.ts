@@ -1,5 +1,5 @@
 import { SpeechActivity, type AudioDevice } from './audio.js';
-import type { WatchCurrentResult, WatchNotice, WatchReplyResult, WatchStatus } from '../../watch/src/contracts.js';
+import type { WatchCurrentResult, WatchNotice, WatchReplyOffer, WatchReplyResult, WatchStatus } from '../../watch/src/contracts.js';
 import type { LocalQuestion } from './input-request.js';
 import type { VoiceLink, VoiceTranscriptKind } from './realtime-voice.js';
 import type { LocalTask } from './task-store.js';
@@ -25,7 +25,7 @@ interface VoiceActions {
 
 interface VoiceWatches {
   readonly notice: WatchNotice | undefined;
-  readonly reply: { token: string; text: string; source: string } | undefined;
+  readonly reply: WatchReplyOffer | undefined;
   readonly review: { token: string; source: string } | undefined;
   list(): readonly WatchStatus[];
   acknowledge(key: string): boolean;
@@ -62,7 +62,6 @@ function replyText(text: string): string | undefined {
 export class VoiceController {
   #input: Utterance | undefined;
   #announced: string | undefined;
-  #remoteOffered: string | undefined;
   #completion: LocalTask[] = [];
   #reporting = false;
   #announcementPending = false;
@@ -164,7 +163,6 @@ export class VoiceController {
   async pause(): Promise<void> {
     if (this.#input) this.#clear(this.#input);
     this.#announced = undefined;
-    this.#remoteOffered = undefined;
     await this.voice.close();
   }
 
@@ -361,8 +359,7 @@ export class VoiceController {
       'reply-uncertain-moved': ' has moved on from the question. I could not confirm your reply. Check the task in the platform.',
     }[notice.kind];
     if (notice.replyToken) {
-      const accepted = await this.#offerRemoteQuestion(notice.replyToken, notice.source + ' ' + notice.label + ' asks. ' + notice.text);
-      return accepted && this.watches?.acknowledge(notice.key) === true;
+      return this.#offerRemoteQuestion(notice.replyToken, notice.source + ' ' + notice.label + ' asks. ' + notice.text);
     }
     let accepted = false;
     await this.voice.speak(notice.source + ' ' + notice.label + action, () => {
@@ -373,8 +370,8 @@ export class VoiceController {
   }
 
   #questionToken(): string | undefined {
-    const current = this.watches?.reply?.token;
-    return this.tasks.question?.token ?? (current === this.#remoteOffered ? current : undefined);
+    const current = this.watches?.reply;
+    return this.tasks.question?.token ?? (current?.offered ? current.token : undefined);
   }
 
   async #offerRemoteQuestion(token: string, line: string): Promise<boolean> {
@@ -383,8 +380,7 @@ export class VoiceController {
       current = this.#canAnnounce() && !this.tasks.question && this.watches?.reply?.token === token;
       return current;
     });
-    if (current) this.#remoteOffered = token;
-    return current;
+    return current && this.watches?.acknowledge(token) === true;
   }
 
   async #answerRemote(token: string, text: string): Promise<void> {

@@ -478,8 +478,11 @@ own result arrives.
 
 The remote question announcement says how to answer. Hold the keyboard shortcut
 and say “answer,” followed by the reply. Say “repeat the question” to hear
-the current question again. Local Codex questions retain their direct reply
-behavior.
+the current question again. Pause or restart preserves the last offered
+remote question if it remains the exact selected request. An older or
+changed question requires a fresh offer. Verify that an explicit repeat
+becomes the saved selection before testing a second restart. Local Codex
+questions retain their direct reply behavior.
 
 Reserve a reply attempt in the local watch journal before submitting. Keep
 the gate identity and delivery state there. If transport fails after a
@@ -499,8 +502,10 @@ receipt journal. Verify that one watch stays responsive while another is
 waiting for a response.
 
 An existing profile may hear an unanswered question once when upgrading
-from acknowledgments keyed only by gate ID. Completed outcomes and the
-reply journal retain their existing identities.
+from acknowledgments keyed only by gate ID. A more recent profile with an
+acknowledged question can say “repeat the question” once to record the
+saved offer introduced here. Completed outcomes and the reply journal
+retain their existing identities.
 
 For a guarded Platfolio reply, the follow-up read can prove acceptance
 even if the report has already closed. Match the original request and
@@ -1173,6 +1178,34 @@ claim the ArcNexus receipt, and the Platfolio support worker's
 `ask_support_question` and `read_support_feedback` tools. Live identity,
 deployed partner acceptance, and the distributed desktop download remain
 open.
+
+#### Saved question in the combined rehearsal
+
+On December 3, 2026, candidate
+`fa9775ac72747bbc4eabe364ec2b8d1c6fc09b9cfdc1589253194444d43f4890`
+used the same ArcNexus and guarded Platfolio references as the paired
+rehearsal above. It used PostgreSQL 18.7, managed Codex, an isolated
+Secret Service session, and simulated F12 and audio. The ArcNexus
+connection used the three-field MCP settings and the shared reference Web
+gateway. The two watches restored after pause. A local task finished while
+both waited. Restart kept the previously spoken ArcNexus question
+available without replaying its announcement.
+
+The exact ArcNexus reply reached the next Host claim. Platfolio then
+announced its clarification, and its reporter history confirmed the one
+write after the fault proxy dropped the response. The ArcNexus receipt
+opened a new review through its feed. The browser launcher received the
+exact URL, and the reference Web server served it with the review still
+pending. A separately configured, token-scoped MCP fixture completed an
+allowlisted read and received its session cleanup. A final restart
+reconciled both watches and kept acknowledged announcements silent.
+
+The preceding candidate lost the voiced question selection across pause
+even though it retained the announcement acknowledgment. The fixed
+gateway regression requires the exact reply after pause. The store
+regression verifies that only the latest exact offer survives restart and
+that an explicit repeat can select an older current question. This
+rehearsal used local fixture identities.
 
 ### ArcNexus reference gateway acceptance
 

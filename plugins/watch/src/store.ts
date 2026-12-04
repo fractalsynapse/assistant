@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { openDatabase } from '../../journal/src/database.js';
+import { openDatabase, transaction } from '../../journal/src/database.js';
 import { watchKey, type TimelinePoint, type WatchIdentity, type WatchOutcome, type WatchReplyRecovery } from './contracts.js';
 
+const offeredPrefix = 'offered:';
 const readiness = 'INTEGER NOT NULL DEFAULT 1 CHECK (ready IN (0, 1))';
 const recoveryColumn = "TEXT CHECK (recovery IN ('queued', 'uncertain-open', 'uncertain-moved'))";
 
@@ -122,6 +123,18 @@ export class WatchStore {
 
   acknowledge(key: string): void {
     this.#database.prepare('INSERT OR IGNORE INTO desktop_watch_acknowledgments (key) VALUES (?)').run(key);
+  }
+
+  acknowledgeOffer(key: string): void {
+    transaction(this.#database, () => {
+      this.acknowledge(key);
+      this.#database.prepare('DELETE FROM desktop_watch_acknowledgments WHERE key GLOB ?').run(offeredPrefix + '*');
+      this.acknowledge(offeredPrefix + key);
+    });
+  }
+
+  latestOffer(): string | undefined {
+    return this.latestAcknowledgment(offeredPrefix)?.slice(offeredPrefix.length);
   }
 
   latestAcknowledgment(prefix: string): string | undefined {

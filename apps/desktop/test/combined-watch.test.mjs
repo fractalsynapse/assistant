@@ -160,6 +160,13 @@ test('simulated ArcNexus and Platfolio work progress independently through the s
   assert.ok(spoken.some((message) => /no longer current/.test(message)));
   assert.match(spoken.at(-1), /ArcNexus.*Which backup region/);
 
+  const spokenBeforePause = spoken.length;
+  await controller.pause();
+  watch.pause();
+  assert.equal(watch.reply, undefined);
+  await watch.resume();
+  await delay(0);
+  assert.equal(spoken.length, spokenBeforePause);
   await talk('answer west');
   assert.deepEqual(writes, ['arc']);
   assert.match(spoken.at(-1), /ArcNexus queued your reply/);

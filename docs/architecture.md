@@ -231,7 +231,9 @@ are separate release increments.
   polling a completed item. Routine reconciliation opens no voice session.
 - **Route input.** Speak one pending question at a time, naming its source.
   Bind the utterance to the selected task, request, and the announced
-  question wording when capture begins. A wording change on the same gate
+  question wording when capture begins. Keep the last spoken offer across
+  pause and restart when it is still the exact selected question. Require
+  a new offer before using a different or older question. A wording change on the same gate
   expires that offer and makes the updated question eligible to speak.
   Structured review announcements also bind to the proposal or objective
   revision so a replacement can be announced under the same gate. Reviews
