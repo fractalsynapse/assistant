@@ -347,6 +347,57 @@ test('ordinary replies revalidate the exact gate and survive an ambiguous respon
   assert.equal(writes.length, 3);
 });
 
+test('only the latest offered exact question stays selected across restart', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'assistant-watch-offer-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, 'watch.sqlite');
+  const question = (id, text) => ({ label: id, state: 'waiting', request: { id, kind: 'question', text } });
+  const first = question('first', 'Which region?');
+  let arcState = first;
+  const adapter = (scope, read) => ({ source: scope, scope, async read() { return read(); }, answer: assert.fail });
+  const adapters = new Map([
+    [arc.connection, adapter(arc.scope, () => arcState)],
+    [plat.connection, adapter(plat.scope, () => question('second', 'Which color?'))],
+  ]);
+  function open() {
+    const monitor = new WatchMonitor(new WatchStore(path), adapters);
+    t.after(() => monitor.close());
+    return monitor;
+  }
+
+  const monitor = open();
+  monitor.add(arc);
+  monitor.add(plat);
+  await monitor.resume();
+  const oldOffer = monitor.reply.token;
+  assert.equal(monitor.acknowledge(oldOffer), true);
+  arcState = { label: 'First', state: 'running' };
+  await monitor.reconcile();
+  const lastOffer = monitor.reply.token;
+  assert.equal(monitor.acknowledge(lastOffer), true);
+  arcState = first;
+  await monitor.reconcile();
+  assert.equal(monitor.reply.token, oldOffer);
+  assert.equal(monitor.acknowledge(lastOffer), false);
+  monitor.close();
+
+  const restored = open();
+  await restored.resume();
+  assert.equal(restored.reply.offered, false);
+  assert.equal(restored.notice, undefined);
+  assert.equal(restored.acknowledge(oldOffer), true);
+  restored.close();
+
+  const repeated = open();
+  await repeated.resume();
+  assert.equal(repeated.reply.token, oldOffer);
+  assert.equal(repeated.reply.offered, true);
+  arcState = question('first', 'Which backup region?');
+  await repeated.reconcile();
+  assert.equal(repeated.reply.offered, false);
+  assert.notEqual(repeated.reply.token, oldOffer);
+});
+
 async function waitFor(condition) {
   let deadline = Date.now() + 1000;
   while (!condition()) {

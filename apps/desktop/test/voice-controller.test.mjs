@@ -425,13 +425,13 @@ test('an ordinary spoken question continues the conversation without a command p
 test('a spoken remote reply names its intent and retains the offered gate at shortcut press', async () => {
   const spoken = [];
   const answers = [];
-  const reply = { token: 'watch:one', source: 'ArcNexus', text: 'Which region?' };
-  let notice = { key: 'event', source: 'ArcNexus', label: 'Run ab12', kind: 'question', text: reply.text, replyToken: reply.token };
+  const reply = { token: 'watch:one', source: 'ArcNexus', text: 'Which region?', offered: false };
+  let notice = { key: reply.token, source: 'ArcNexus', label: 'Run ab12', kind: 'question', text: reply.text, replyToken: reply.token };
   const watches = {
     reply,
     get notice() { return notice; },
     list: () => [],
-    acknowledge() { notice = undefined; return true; },
+    acknowledge(token) { assert.equal(token, this.reply.token); this.reply.offered = true; notice = undefined; return true; },
     async answer(token, text) { answers.push([token, text]); return 'queued'; },
   };
   const controller = new VoiceController({ list: () => [] }, {
@@ -451,7 +451,7 @@ test('a spoken remote reply names its intent and retains the offered gate at sho
   assert.match(spoken[1], /queued your reply/);
 
   controller.press();
-  watches.reply = { ...reply, token: 'watch:replacement' };
+  watches.reply = { ...reply, token: 'watch:replacement', offered: false };
   controller.transcript('answer east', 'final');
   controller.release();
   await delay(800);
