@@ -3,6 +3,31 @@
 Use the exact version or digest when installing and reviewing a release.
 The [MVP checklist](checklist.md) records acceptance and open checks.
 
+## Resume live acceptance
+
+The remaining worker and desktop checks can proceed independently when their
+access is available. Track the results in the [MVP checklist](checklist.md).
+
+- **Worker, P4.1–P4.2**. Use the released 0.1.2 digest with a second
+  authorized managed ChatGPT account. Keep two independent profiles and
+  volumes on local Docker Compose. Use the
+  [two-profile procedure](worker.md#verify-two-independent-managed-compose-profiles).
+- **Desktop, P0.5, P3, and P5**. Resume when the platform owners confirm the
+  deployed endpoint revisions, disposable ArcNexus workflow and Platfolio
+  report, and approved operator and reporter scopes. Confirm how reporter
+  authorization can renew and how the live reply endpoint checks the exact
+  active question. Qualify access first, then use the same checksummed Linux
+  executable for the browser-closed voice and combined workflow checks. Record
+  the server revisions, exact scoped results, and candidate digest. Use the
+  [watch setup](desktop.md#configure-a-platform-watch-through-its-adapter)
+  and the [combined journey](checklist.md#phase-5-replies-and-combined-workflow).
+- **Desktop distribution, P6.1 and P6.5–P6.6**. Review the accepted source
+  revision and preserve the exact executable exercised in live acceptance.
+  Stage and verify the executable and checksum, then publish through GitHub
+  Releases after acceptance. Verify the downloaded pair against the previously
+  recorded digest in a clean environment. Follow the
+  [distribution procedure](desktop.md#linux-distribution-and-recovery).
+
 ## Agent framework 0.1.0
 
 `@fractalsynapse/agent@0.1.0` is published on npm. It provides the
