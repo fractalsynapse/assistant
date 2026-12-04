@@ -4,14 +4,19 @@ import type { AppServerOptions } from '@fractalsynapse/agent/codex';
 import { openScopedAppServer } from '@fractalsynapse/agent/cordis';
 import type {} from '../../mcp/src/plugin.js';
 import { DesktopAccount, openBrowser } from './account.js';
+import { LiveVoice } from './live-voice.js';
 import { PipeWireAudio } from './audio.js';
-import { RealtimeVoice } from './realtime-voice.js';
+import { RealtimeVoice, type VoiceTranscriptKind } from './realtime-voice.js';
 import type { SettingsStore } from './settings.js';
 import { serveSettings } from './settings-server.js';
 import { DesktopShortcut, ShortcutGate } from './shortcut.js';
 import { LocalTaskStore } from './task-store.js';
 import { LocalTasks, type DesktopTaskProfile } from './tasks.js';
 import { VoiceController } from './voice-controller.js';
+import { VoiceMemory } from './voice-memory.js';
+import { VoiceSummarizer } from './voice-summary.js';
+import { CatalogVoiceRouter, classifyCatalogRequest } from './catalog-voice-router.js';
+import { VoiceTextModel } from './voice-text-model.js';
 
 interface DesktopOptions {
   stateDirectory: string;
@@ -19,6 +24,7 @@ interface DesktopOptions {
   codex: Omit<AppServerOptions, 'onRequest'>;
   settings: SettingsStore;
   registerShortcut: boolean;
+  liveApiKey?: string | undefined;
   taskProfile?: DesktopTaskProfile | undefined;
   report?: (error: Error) => void;
 }
@@ -68,24 +74,38 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
   let playing = false;
   const account = new DesktopAccount(server, () => {
     local.setConversationOwner(account.principal);
-    if (!account.managed) void controller?.pause().catch(report);
+    if (!account.managed && !options.liveApiKey) void controller?.pause().catch(report);
     else controller?.taskChanged();
   });
   context.effect(() => () => account.close());
   const audio = new PipeWireAudio((error) => { current.voice = 'Unavailable'; report(error); }, (state) => { playing = state; });
-  const voice = new RealtimeVoice(
-    server, audio, () => settings.current,
-    (text, kind) => controller?.transcript(text, kind),
-    (state) => { current.voice = state; },
-  );
+  const currentSettings = () => settings.current;
+  const acceptTranscript = (text: string, kind: VoiceTranscriptKind) => controller?.transcript(text, kind);
+  const voiceState = (state: string) => { current.voice = state; };
+  const model = options.liveApiKey ? new VoiceTextModel(options.liveApiKey) : undefined;
+  const summarizer = model ? new VoiceSummarizer(model) : undefined;
+  const memory = summarizer
+    ? new VoiceMemory(join(options.stateDirectory, 'voice-memory.sqlite'), (exchange) => summarizer.summarize(exchange))
+    : undefined;
+  const router = model ? new CatalogVoiceRouter((signal) => context.desktopMcp.task(signal).routingCatalog(),
+    classifyCatalogRequest(model), () => context.desktopMcp.list().some((service) => !service.unavailable)) : undefined;
+  if (router) context.effect(() => context.desktopMcp.onChange(() => router.invalidate()));
+  const voice = options.liveApiKey
+    ? new LiveVoice(options.liveApiKey, audio, currentSettings, acceptTranscript, voiceState, fetch, memory, report)
+    : new RealtimeVoice(server, audio, currentSettings, acceptTranscript, voiceState);
+  const voiceEnabled = () => !settings.current.paused && (Boolean(options.liveApiKey) || account.managed);
   const voiceControl = new VoiceController(local, voice, audio, {
-    enabled: () => account.managed && !settings.current.paused,
+    enabled: voiceEnabled,
+    canStartTask: () => account.managed,
     microphone: (state) => { current.microphone = state; },
     failure(error) { current.voice = 'Unavailable'; report(error); },
     openReview: openBrowser,
-  }, watches);
+  }, watches, router);
   controller = voiceControl;
-  context.effect(() => async () => { await voiceControl.pause(); await voice.dispose(); });
+  context.effect(() => async () => {
+    try { await voiceControl.pause(); await voice.dispose(); }
+    finally { await memory?.close(); }
+  });
   const gate = new ShortcutGate((held, close) => {
     if (held) voiceControl.press();
     else if (close === 'released') voiceControl.release();
@@ -114,7 +134,11 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
       previous = next;
     },
     signIn: () => account.signIn(),
-    async signOut() { await voiceControl.pause(); await account.signOut(); },
+    async signOut() {
+      if (!options.liveApiKey) await voiceControl.pause();
+      else router?.clear();
+      await account.signOut();
+    },
     remote: watches,
     mcp: context.desktopMcp,
   });
@@ -126,7 +150,7 @@ async function startDesktop(context: Context, options: DesktopOptions): Promise<
     settingsUrl: page.url,
     openSettings: () => openBrowser(page.url),
     async announce(text: string) {
-      if (!account.managed || settings.current.paused) throw new Error('Voice needs an active ChatGPT sign-in');
+      if (!voiceEnabled()) throw new Error('Voice is paused or needs an active ChatGPT sign-in');
       await voice.speak(text);
     },
     account: () => account.status,

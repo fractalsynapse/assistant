@@ -17,13 +17,13 @@ async function main(): Promise<void> {
     options: {
       'state-dir': { type: 'string' }, workspace: { type: 'string' },
       codex: { type: 'string' }, 'codex-cli': { type: 'boolean' }, 'codex-home': { type: 'string' },
-      'no-open': { type: 'boolean' }, doctor: { type: 'boolean' }, announce: { type: 'string' },
+      'no-open': { type: 'boolean' }, 'gpt-live': { type: 'boolean' }, doctor: { type: 'boolean' }, announce: { type: 'string' },
       notices: { type: 'boolean' }, help: { type: 'boolean' },
     },
   });
   if (values.help) {
     console.log('Assistant [--workspace DIR] [--state-dir DIR] [--no-open]');
-    console.log('Runtime check: --doctor. Development: --codex FILE [--codex-cli] [--codex-home DIR]');
+    console.log('Runtime check: --doctor. Development: --codex FILE [--codex-cli] [--codex-home DIR] [--gpt-live]');
     return;
   }
   if (values.notices) {
@@ -31,6 +31,9 @@ async function main(): Promise<void> {
     process.stdout.write(getAsset('notices', 'utf8'));
     return;
   }
+  const liveApiKey = values['gpt-live'] ? process.env.OPENAI_API_KEY?.trim() : undefined;
+  if (values['gpt-live'] && !liveApiKey) throw new Error('GPT-Live requires OPENAI_API_KEY');
+  if (liveApiKey) delete process.env.OPENAI_API_KEY;
   const directory = resolve(values['state-dir'] ?? join(process.env.XDG_STATE_HOME ?? join(homedir(), '.local', 'state'), 'assistant'));
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const permissions = await stat(directory);
@@ -59,7 +62,7 @@ async function main(): Promise<void> {
       failed: () => report(new Error('Watch reconciliation failed')),
     });
     await root.use(desktopPlugin, {
-      stateDirectory: directory, workspace, settings, taskProfile,
+      stateDirectory: directory, workspace, settings, taskProfile, liveApiKey,
       registerShortcut: !values.doctor && !values.announce,
       codex: {
         executable, args: values['codex-cli'] ? ['app-server'] : [], cwd: workspace,

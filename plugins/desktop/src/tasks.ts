@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { CodexTurns, type AppServer, type AppServerMessage } from '@fractalsynapse/agent/codex';
 import { isRecord } from '../../codex/src/protocol.js';
 import type { McpService } from '../../mcp/src/plugin.js';
+import type { McpToolScope } from '../../mcp/src/task.js';
 import { InputRequest, parseQuestions, type LocalQuestion } from './input-request.js';
 import type { LocalTask, LocalTaskStore } from './task-store.js';
 import { runDesktopTask } from './task-execution.js';
@@ -62,8 +63,8 @@ export class LocalTasks {
     return this.#waiting.values().next().value?.input.question;
   }
 
-  start(text: string): string {
-    return this.#start(text);
+  start(text: string, scope?: McpToolScope): string {
+    return this.#start(text, undefined, scope);
   }
 
   converse(text: string): string {
@@ -88,12 +89,12 @@ export class LocalTasks {
     this.#conversation = scope ? { scope, lifetime: new AbortController(), pending: Promise.resolve() } : undefined;
   }
 
-  #start(text: string, conversation?: Conversation): string {
+  #start(text: string, conversation?: Conversation, scope?: McpToolScope): string {
     if (!text.trim()) throw new Error('A task description is required');
     this.#stop.signal.throwIfAborted();
     const task: LocalTask = { id: randomUUID(), label: text.trim().slice(0, 110), status: 'running', created: Date.now() };
     this.#save(task);
-    const run = () => this.#execute(task, text.trim(), conversation);
+    const run = () => this.#execute(task, text.trim(), conversation, scope);
     const execution = (conversation ? conversation.pending.then(run) : run())
       .finally(() => { this.#running.delete(execution); });
     if (conversation) conversation.pending = execution.catch(() => undefined);
@@ -146,7 +147,7 @@ export class LocalTasks {
     await Promise.allSettled(this.#running);
   }
 
-  async #execute(task: LocalTask, text: string, conversation?: Conversation): Promise<void> {
+  async #execute(task: LocalTask, text: string, conversation?: Conversation, scope?: McpToolScope): Promise<void> {
     const signals = [this.#stop.signal, this.server.signal];
     if (conversation) signals.push(conversation.lifetime.signal);
     const signal = AbortSignal.any(signals);
@@ -154,7 +155,8 @@ export class LocalTasks {
     try {
       signal.throwIfAborted();
       const { mcp: services, profile } = this.options;
-      const mcp = services?.task(signal);
+      const mcp = services?.task(signal, scope);
+      if (scope && !mcp?.hasServices) throw new Error('The selected MCP service is unavailable');
       const stored = conversation && this.store.conversation(conversation.scope);
       const result = await this.server.request(stored ? 'thread/resume' : 'thread/start', {
         cwd: this.workspace, approvalPolicy: 'never', sandbox: 'read-only',

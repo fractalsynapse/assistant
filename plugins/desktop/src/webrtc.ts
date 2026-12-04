@@ -1,10 +1,12 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import Opus from 'opusscript';
 import { MediaStreamTrack, RTCPeerConnection, RtpHeader, RtpPacket, type RTCDataChannel } from 'werift';
-import type { AudioDevice } from './audio.js';
+import { JitterBufferBase, type JitterBufferInput } from 'werift/nonstandard';
+import { audible, type AudioDevice } from './audio.js';
 import { voiceFrameMs, voiceFrameSamples, voiceSampleRate, type VoiceInput } from './voice-input.js';
 
 const silence = Buffer.from([0xf8, 0xff, 0xfe]);
+const reorderMs = 2 * voiceFrameMs;
 
 export class VoicePeer {
   readonly #peer = new RTCPeerConnection({ iceServers: [], iceUseIpv6: false });
@@ -22,20 +24,16 @@ export class VoicePeer {
     private readonly audio: AudioDevice,
     private readonly fault: (error: Error) => void,
     private readonly input: VoiceInput,
+    receiveControl?: (message: string) => void,
+    speechPlayed?: () => void,
   ) {
     // The bundled executable uses the self-contained codec instead of a separate WASM file.
     this.#encoder = new Opus(voiceSampleRate, 1, Opus.Application.VOIP, { wasm: false });
     this.#decoder = new Opus(voiceSampleRate, 2, Opus.Application.AUDIO, { wasm: false });
     this.#peer.addTrack(this.#track);
     this.#channel = this.#peer.createDataChannel('oai-events');
-    this.#peer.onTrack.subscribe((track) => track.onReceiveRtp.subscribe((packet) => {
-      if (this.#closed || this.#playback !== 'allowed') return;
-      try {
-        this.audio.play(this.#decoder.decode(packet.payload));
-      } catch (error) {
-        this.fault(error instanceof Error ? error : new Error('Voice playback failed'));
-      }
-    }));
+    if (receiveControl) this.#channel.onMessage.subscribe((message) => receiveControl(String(message)));
+    this.#peer.onTrack.subscribe((track) => this.#receive(track, speechPlayed));
     this.#peer.connectionStateChange.subscribe((state) => {
       if (!this.#closed && state === 'failed') this.fault(new Error('Voice media disconnected'));
     });
@@ -66,6 +64,11 @@ export class VoicePeer {
     this.#interval.unref();
   }
 
+  sendControl(event: Record<string, unknown>): void {
+    if (this.#channel.readyState !== 'open') throw new Error('Voice control channel is unavailable');
+    this.#channel.send(JSON.stringify(event));
+  }
+
   get playbackInterrupted(): boolean {
     return this.#playback === 'interrupted';
   }
@@ -90,6 +93,38 @@ export class VoicePeer {
       this.#encoder.delete();
       this.#decoder.delete();
     }
+  }
+
+  #receive(track: MediaStreamTrack, speechPlayed?: () => void): void {
+    const reorder = new JitterBufferBase(voiceSampleRate, { latency: reorderMs, bufferSize: 8 });
+    let flush: ReturnType<typeof setTimeout> | undefined;
+    const play = (input: JitterBufferInput) => {
+      if (this.#closed || this.#playback !== 'allowed') return;
+      try {
+        for (const { rtp } of reorder.processInput(input)) {
+          if (!rtp) continue;
+          const frame = this.#decoder.decode(rtp.payload);
+          if (speechPlayed && audible(frame, 40)) speechPlayed();
+          this.audio.play(frame);
+        }
+      } catch (error) {
+        this.fault(error instanceof Error ? error : new Error('Voice playback failed'));
+      }
+    };
+    track.onReceiveRtp.subscribe((packet) => {
+      play({ rtp: packet });
+      if (reorder.toJSON().rtpBufferLength === 0) {
+        clearTimeout(flush);
+        flush = undefined;
+      } else if (!flush) {
+        // A final packet can arrive behind a gap with no later packets to expire it.
+        flush = setTimeout(() => {
+          flush = undefined;
+          play({ eol: true });
+        }, reorderMs);
+        flush.unref();
+      }
+    });
   }
 
   #send(): void {
