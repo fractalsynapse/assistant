@@ -395,7 +395,7 @@ owners rework those surfaces.
 | --- | --- |
 | Product strategy, boundaries, and architecture standards | This document. Use the deliverables, architecture rules, and delivery loop as the reference for new work. |
 | Implementation order and MVP scope | [Phased implementation plan](plan.md). |
-| Releases and acceptance | [Release notes and artifact identities](releases.md), [MVP acceptance checklist](checklist.md). |
+| Releases and acceptance | [Release notes and artifact identities](releases.md), [live acceptance handoff](releases.md#resume-live-acceptance), [MVP acceptance checklist](checklist.md). |
 | Initial baseline and technical qualification | [Foundation evidence](foundation-evidence.md). |
 | Hosted worker configuration and operation | [Worker runbook](worker.md). |
 | Desktop operation and local voice verification | [Linux desktop](desktop.md). |

@@ -163,6 +163,92 @@ the second service throughout so its journal and request stay available.
 The [mixed-identity rehearsal](foundation-evidence.md#interrupt-a-managed-turn-alongside-a-second-profile)
 used one managed account and an offline scripted sibling.
 
+### Verify two independent managed Compose profiles
+
+Use a clean Linux x86-64 checkout and two independently authorized ChatGPT
+accounts. Run both profiles from the worker digest in the
+[release record](releases.md#worker-image-012). The examples only contain
+nonsecret profile settings. Create a fresh pair of Compose projects so their
+named volumes start empty.
+
+```sh
+export ASSISTANT_WORKER_IMAGE='ghcr.io/fractalsynapse/assistant-worker:0.1.2@sha256:b56e12092b0fe2a866fef3dcba592978fd178d19cb5faaf2320e1dfcf6eac258'
+acceptance_dir=$(mktemp -d "${TMPDIR:-/tmp}/assistant-acceptance-XXXXXXXX")
+acceptance_name=$(basename "$acceptance_dir" | tr '[:upper:]' '[:lower:]')
+
+cat > "$acceptance_dir/profile.yaml" <<'YAML'
+services:
+  worker:
+    environment:
+      ASSISTANT_WORKER_PROFILE_JSON: ${ASSISTANT_ACCEPTANCE_PROFILE:?select an acceptance profile}
+YAML
+
+cat > "$acceptance_dir/lookup.json" <<'JSON'
+{
+  "version": 1, "scope": "acceptance-lookup", "stateDir": "/data",
+  "agent": {
+    "id": "lookup", "revision": "1", "source": "sqlite-inbox",
+    "instructions": "Use lookup on the assigned inbox key and return its marker.",
+    "capabilities": ["lookup"]
+  },
+  "codex": {"auth": "chatgpt"}
+}
+JSON
+
+cat > "$acceptance_dir/review.json" <<'JSON'
+{
+  "version": 1, "scope": "acceptance-review", "stateDir": "/data",
+  "agent": {
+    "id": "review", "revision": "1", "source": "sqlite-inbox",
+    "instructions": "Ask the reviewer to choose green or blue and wait for the answer.",
+    "capabilities": []
+  },
+  "codex": {"auth": "chatgpt"}
+}
+JSON
+
+acceptance_worker() (
+  profile=$1
+  shift
+  ASSISTANT_ACCEPTANCE_PROFILE=$(cat "$acceptance_dir/$profile.json")
+  export ASSISTANT_ACCEPTANCE_PROFILE
+  docker compose -f compose.yaml -f "$acceptance_dir/profile.yaml" \
+    --project-name "$acceptance_name-$profile" "$@"
+)
+
+acceptance_worker lookup config
+acceptance_worker review config
+```
+
+Confirm both resolved services point to the same immutable image and have
+different `/data` volume names and scopes. Keep this shell for the rest of
+acceptance so the project names and volume bindings stay stable. Pull the image,
+then complete each `login` through its own authorized account. Keep device
+codes and account credentials in the normal sign-in flow.
+
+```sh
+acceptance_worker lookup pull
+acceptance_worker lookup run --rm --no-deps worker --profile-env login
+acceptance_worker review run --rm --no-deps worker --profile-env login
+acceptance_worker lookup up -d --no-build
+acceptance_worker review up -d --no-build
+acceptance_worker lookup ps
+acceptance_worker review ps
+```
+
+Use `acceptance_worker lookup` and `acceptance_worker review` in place of
+`docker compose` for the [worker operations](#build-and-operate). Seed an inbox
+record with the same key and a different marker in each scope. Check the lookup
+profile reads its assigned marker and rejects an existing key outside the
+batch. Keep the review profile waiting while you stop and recover active lookup
+work. Follow the [managed recovery checks](#check-interruption-during-managed-work)
+and use the review run and request IDs to verify that the lookup project rejects
+the reply. Submit the exact reply through the review project and verify one
+commit there. Record both image identities, scopes, volumes, run IDs, and one
+receipt per recovered batch
+against [P4.1 and P4.2](checklist.md#phase-4-worker-and-downstream-adoption).
+Stop both projects and retain their test volumes until the evidence is reviewed.
+
 ## GitHub release and Platfolio handoff
 
 The worker-image workflow builds and verifies the image when a reviewed
