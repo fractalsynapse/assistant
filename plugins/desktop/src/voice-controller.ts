@@ -1,15 +1,15 @@
-import { SpeechActivity, type AudioDevice } from './audio.js';
+import type { AudioDevice } from './audio.js';
+import type { McpToolScope } from '../../mcp/src/task.js';
 import type { WatchCurrentResult, WatchNotice, WatchReplyOffer, WatchReplyResult, WatchStatus } from '../../watch/src/contracts.js';
 import type { LocalQuestion } from './input-request.js';
 import type { VoiceLink, VoiceTranscriptKind } from './realtime-voice.js';
 import type { LocalTask } from './task-store.js';
-import { voiceFrameMs } from './voice-input.js';
-
-const speechLeadFrames = 240 / voiceFrameMs;
+import { VoiceUtterance } from './voice-utterance.js';
+import type { CatalogVoiceRouter } from './catalog-voice-router.js';
 
 interface VoiceTasks {
   readonly question: LocalQuestion | undefined;
-  start(text: string): string;
+  start(text: string, scope?: McpToolScope): string;
   converse(text: string): string;
   newConversation(): boolean;
   answer(token: string, text: string): boolean;
@@ -18,6 +18,7 @@ interface VoiceTasks {
 
 interface VoiceActions {
   enabled(): boolean;
+  canStartTask?(): boolean;
   microphone(state: string): void;
   failure(error: Error): void;
   openReview?(url: string): Promise<void>;
@@ -34,22 +35,6 @@ interface VoiceWatches {
   watchCurrent?(source: string, scope?: string): Promise<WatchCurrentResult>;
 }
 
-interface Utterance {
-  token: string | undefined;
-  reviewToken: string | undefined;
-  parts: string[];
-  partial: string;
-  handoff: string | undefined;
-  spoken: boolean;
-  activity: SpeechActivity;
-  leadIn: Buffer[];
-  released: boolean;
-  ready: boolean;
-  drained: boolean;
-  stopCapture?: () => void;
-  finish?: ReturnType<typeof setTimeout>;
-}
-
 function transcriptKey(text: string): string {
   return text.trim().replace(/[.!?]+$/, '').replace(/\s+/g, ' ').toLowerCase();
 }
@@ -60,7 +45,8 @@ function replyText(text: string): string | undefined {
 }
 
 export class VoiceController {
-  #input: Utterance | undefined;
+  #input: VoiceUtterance | undefined;
+  #queued: VoiceUtterance | undefined;
   #announced: string | undefined;
   #completion: LocalTask[] = [];
   #reporting = false;
@@ -72,25 +58,33 @@ export class VoiceController {
     private readonly audio: AudioDevice,
     private readonly state: VoiceActions,
     private readonly watches?: VoiceWatches,
+    private readonly catalog?: CatalogVoiceRouter,
   ) {}
 
   press(): void {
-    if (this.#input || !this.state.enabled()) return;
-    const input: Utterance = {
-      token: this.#questionToken(), reviewToken: this.watches?.review?.token,
-      parts: [], partial: '', handoff: undefined,
-      spoken: false, activity: new SpeechActivity(), leadIn: [], released: false, ready: false, drained: false,
-    };
-    this.#input = input;
-    this.voice.hold(true);
+    if (!this.state.enabled() || this.#queued) return;
+    if (this.#input && (!this.voice.handlesConversation || !this.#input.released)) return;
+    this.catalog?.cancel();
+    const input = new VoiceUtterance(this.#questionToken(), this.watches?.review?.token);
     this.state.microphone('Connecting');
+    if (this.#input) this.#queued = input;
+    else this.#activate(input);
     input.stopCapture = this.audio.capture((frame) => {
+      if (input.released || !this.state.enabled() || (this.#input !== input && this.#queued !== input)) return;
       try {
-        this.#capture(input, frame);
+        input.capture(frame, () => this.voice.interrupt());
       } catch (error) {
         this.#failed(input, error);
       }
     }, (error) => this.#failed(input, error));
+  }
+
+  #activate(input: VoiceUtterance): void {
+    this.#input = input;
+    this.voice.hold(true);
+    try { input.sendTo((frame) => this.voice.feed(frame)); }
+    catch (error) { this.#failed(input, error); return; }
+    if (input.released) this.#drain(input);
     const connecting = this.voice.prepare();
     void connecting.then(() => {
       if (this.#input !== input) return;
@@ -101,10 +95,19 @@ export class VoiceController {
   }
 
   release(): void {
-    const input = this.#input;
+    const input = this.#queued ?? this.#input;
     if (!input || input.released) return;
     input.released = true;
     input.stopCapture?.();
+    this.state.microphone('Off');
+    if (this.#queued === input) {
+      if (!input.spoken) this.#queued = undefined;
+      return;
+    }
+    this.#drain(input);
+  }
+
+  #drain(input: VoiceUtterance): void {
     const pending = this.voice.hold(false);
     if (!input.spoken && !input.parts.length && !input.partial.trim() && !input.handoff) {
       // A silent hold sent no user audio. Allow the next press without a transcript wait.
@@ -113,7 +116,6 @@ export class VoiceController {
       void this.#announce();
       return;
     }
-    this.state.microphone('Off');
     const drained = () => {
       if (this.#input !== input) return;
       input.drained = true;
@@ -124,6 +126,7 @@ export class VoiceController {
   }
 
   cancelCapture(): void {
+    if (this.#discardQueued()) return;
     const input = this.#input;
     if (!input) return;
     this.#clear(input);
@@ -134,6 +137,13 @@ export class VoiceController {
   transcript(text: string, kind: VoiceTranscriptKind): void {
     const input = this.#input;
     if (!input || !this.state.enabled()) return;
+    if (kind === 'delegation') {
+      if (this.voice.handlesConversation && input.spoken && !input.delegated) {
+        input.delegated = true;
+        this.#schedule(input);
+      }
+      return;
+    }
     if (kind === 'delta') {
       if (input.handoff) input.parts.push(input.handoff);
       input.handoff = undefined;
@@ -161,40 +171,34 @@ export class VoiceController {
   }
 
   async pause(): Promise<void> {
+    this.catalog?.clear();
+    this.#discardQueued();
     if (this.#input) this.#clear(this.#input);
     this.#announced = undefined;
     await this.voice.close();
   }
 
-  #capture(input: Utterance, frame: Buffer): void {
-    if (this.#input !== input || input.released || !this.state.enabled()) return;
-    if (!input.spoken) {
-      if (!input.activity.detect(frame)) {
-        input.leadIn.push(frame);
-        if (input.leadIn.length > speechLeadFrames) input.leadIn.shift();
-        return;
-      }
-      input.spoken = true;
-      this.voice.interrupt();
-      for (const buffered of input.leadIn) this.voice.feed(buffered);
-      input.leadIn.length = 0;
-    }
-    this.voice.feed(frame);
-  }
-
-  #schedule(input: Utterance): void {
+  #schedule(input: VoiceUtterance): void {
     if (!input.released || !input.ready || !input.drained) return;
     clearTimeout(input.finish);
     // A handoff can precede its final by seconds, so it uses the recovery window.
     const complete = !input.partial.trim() && !input.handoff && input.parts.length > 0;
+    const direct = this.voice.handlesConversation && input.partial.trim();
     input.finish = setTimeout(() => {
       if (this.#input !== input) return;
       void this.#finish(input).catch((error) => this.#error(error)).finally(() => this.#announce());
-    }, complete ? 750 : 5500);
+      const queued = this.#queued;
+      this.#queued = undefined;
+      if (queued) this.#activate(queued);
+    }, direct ? 1000 : complete ? 750 : 5500);
   }
 
-  async #finish(input: Utterance): Promise<void> {
+  async #finish(input: VoiceUtterance): Promise<void> {
     this.#clear(input);
+    if (this.voice.handlesConversation) {
+      await this.#route([...input.parts, input.partial].join(' ').trim(), input.token, input.reviewToken, input.delegated);
+      return;
+    }
     const noTranscript = input.spoken && !input.parts.length && !input.handoff;
     if (input.partial.trim() || noTranscript) {
       // Retire the old thread so a late final cannot become part of the next hold.
@@ -212,14 +216,23 @@ export class VoiceController {
     await this.#route(input.parts.join(' '), input.token, input.reviewToken);
   }
 
-  #clear(input: Utterance): void {
+  #clear(input: VoiceUtterance): void {
     this.#input = undefined;
     clearTimeout(input.finish);
     if (!input.released) input.stopCapture?.();
-    this.state.microphone('Off');
+    if (!this.#queued || this.#queued.released) this.state.microphone('Off');
   }
 
-  async #route(text: string, token?: string, reviewToken?: string): Promise<void> {
+  #discardQueued(): boolean {
+    const queued = this.#queued;
+    if (!queued) return false;
+    this.#queued = undefined;
+    if (!queued.released) queued.stopCapture?.();
+    this.state.microphone('Off');
+    return true;
+  }
+
+  async #route(text: string, token?: string, reviewToken?: string, delegated = false): Promise<void> {
     if (!text || !this.state.enabled()) return;
     if (/^(?:what(?:['’]s| is) running|list (?:my )?tasks|task status)[?.!]*$/i.test(text)) {
       const running = this.tasks.list().filter((task) => task.status === 'running' || task.status === 'waiting');
@@ -236,17 +249,19 @@ export class VoiceController {
       .exec(transcriptKey(text));
     if (follow) return this.#watchCurrent(follow[1]);
     if (/^(?:please )?(?:start (?:a )?)?new conversation[?.!]*$/i.test(text)) {
+      this.catalog?.clear();
+      if (this.voice.newConversation) {
+        await this.voice.newConversation();
+        return this.voice.speak('I started a new conversation.', () => this.#canAnnounce());
+      }
       const started = this.tasks.newConversation();
       return this.voice.speak(started ? 'I started a new conversation.' : 'There is no saved conversation to reset.');
     }
     const task = /^(?:please )?start (?:a )?task(?: to)?[,:]?\s+(.+)$/is.exec(text)?.[1];
-    if (task) {
-      this.tasks.start(task);
-      return this.voice.speak('I started the task.', () => !this.tasks.question);
-    }
+    if (task) return this.#startTask(task);
     if (/^(?:please )?repeat (?:the |my )?question[?.!]*$/i.test(text)) {
       const remote = this.watches?.reply;
-      if (!this.tasks.question && remote) {
+      if (!this.#localQuestion() && remote) {
         await this.#offerRemoteQuestion(remote.token, remote.source + ' asks. ' + remote.text);
         return;
       }
@@ -254,20 +269,47 @@ export class VoiceController {
       return;
     }
     if (/^(?:please )?open (?:the |my )?review[?.!]*$/i.test(text)) return this.#openReview(reviewToken);
+    if (token) this.catalog?.clear();
     if (token?.startsWith('watch:')) return this.#answerRemote(token, text);
     if (token) {
-      if (!this.tasks.answer(token, text)) {
+      if (!this.#localQuestion() || !this.tasks.answer(token, text)) {
         this.#announced = undefined;
         await this.voice.speak('That answer did not match the question, or the question is no longer current.');
       }
       return;
     }
-    if (this.tasks.question) {
+    if (this.#localQuestion()) {
       this.#announced = undefined;
       return;
     }
     if (replyText(text) !== undefined) return this.voice.speak('There is no current question to answer.');
-    this.tasks.converse(text);
+    if (this.voice.handlesConversation) {
+      const request = /^(?:please )?(?:ask|tell) codex(?: to)?[,:]?\s+(.+)$/is.exec(text)?.[1];
+      if (request || (delegated && !this.catalog?.isConfirmation(text))) return this.#startTask(request ?? text);
+      await this.#routeConversation(text);
+    } else this.tasks.converse(text);
+  }
+
+  async #routeConversation(text: string): Promise<void> {
+    const current = () => this.#canAnnounce() && !this.#questionToken();
+    if (this.catalog?.enabled() && current()) {
+      const result = await this.catalog.route(text, current);
+      if (!current() || result.kind === 'stale') return;
+      if (result.kind === 'lookup') return this.#startTask(result.text, result.scope);
+      if (result.kind === 'speak') {
+        await this.voice.speak(result.text, current);
+        if (current()) result.offered?.();
+        return;
+      }
+    }
+    this.voice.rememberConversation?.(text);
+  }
+
+  async #startTask(text: string, scope?: McpToolScope): Promise<void> {
+    this.catalog?.clear();
+    if (this.state.canStartTask?.() === false) return this.voice.speak('Sign in to ChatGPT in settings to start a Codex task.');
+    this.tasks.start(text, scope);
+    await this.voice.speak('I started the task.', () => this.#canAnnounce() && !this.#localQuestion());
   }
 
   async #watchCurrent(scope?: string): Promise<void> {
@@ -315,16 +357,16 @@ export class VoiceController {
   }
 
   #canAnnounce(): boolean {
-    return !this.#input && this.state.enabled();
+    return !this.#input && !this.#queued && this.state.enabled();
   }
 
   async #announceNext(): Promise<boolean> {
-    const question = this.tasks.question;
+    const question = this.#localQuestion();
     if (question && question.token !== this.#announced) {
       const choices = question.choices.length ? ' Choices are ' + question.choices.join(', ') + '.' : '';
       let accepted = false;
       await this.voice.speak('A local task needs your input. ' + question.text + choices, () => {
-        accepted = this.#canAnnounce() && this.tasks.question?.token === question.token;
+        accepted = this.#canAnnounce() && this.#localQuestion()?.token === question.token;
         return accepted;
       });
       if (accepted && this.state.enabled()) this.#announced = question.token;
@@ -338,12 +380,17 @@ export class VoiceController {
     const result = completion.status === 'completed'
       ? ' finished.' + (completion.detail ? ' ' + completion.detail : '')
       : ' could not finish.';
+    const offer = completion.status === 'completed' ? this.voice.resumeOffer : undefined;
+    const followUp = offer ? ' Would you like to continue our discussion about ' + offer.topic + '?' : '';
     let accepted = false;
-    await this.voice.speak('Task ' + completion.label + result, () => {
+    await this.voice.speak('Task ' + completion.label + result + followUp, () => {
       accepted = this.#canAnnounce();
       return accepted;
     });
-    if (accepted) this.#completion.shift();
+    if (accepted) {
+      this.#completion.shift();
+      if (offer) this.voice.offeredResume?.(offer.id);
+    }
     return accepted;
   }
 
@@ -369,15 +416,19 @@ export class VoiceController {
     return accepted && this.watches?.acknowledge(notice.key) === true;
   }
 
+  #localQuestion(): LocalQuestion | undefined {
+    return this.state.canStartTask?.() === false ? undefined : this.tasks.question;
+  }
+
   #questionToken(): string | undefined {
     const current = this.watches?.reply;
-    return this.tasks.question?.token ?? (current?.offered ? current.token : undefined);
+    return this.#localQuestion()?.token ?? (current?.offered ? current.token : undefined);
   }
 
   async #offerRemoteQuestion(token: string, line: string): Promise<boolean> {
     let current = false;
     await this.voice.speak(line + ' Say answer, then your reply.', () => {
-      current = this.#canAnnounce() && !this.tasks.question && this.watches?.reply?.token === token;
+      current = this.#canAnnounce() && !this.#localQuestion() && this.watches?.reply?.token === token;
       return current;
     });
     return current && this.watches?.acknowledge(token) === true;
@@ -413,8 +464,14 @@ export class VoiceController {
     if (this.state.enabled() && !this.#input) await this.voice.speak('I could not open the captured review.');
   }
 
-  #failed(input: Utterance, error: unknown): void {
+  #failed(input: VoiceUtterance, error: unknown): void {
+    if (this.#queued === input) {
+      this.#discardQueued();
+      this.#error(error);
+      return;
+    }
     if (this.#input !== input) return;
+    this.#discardQueued();
     this.#clear(input);
     void this.voice.close().catch((error) => this.#error(error));
     this.#error(error);

@@ -49,6 +49,12 @@ export class VoiceInput {
     this.#finish();
   }
 
+  flush(write: (frame: Buffer) => void): void {
+    for (const frame of this.#frames) write(frame);
+    this.#frames.length = 0;
+    this.#finish();
+  }
+
   #finish(error?: Error): void {
     this.#settle?.(error);
     this.#pending = undefined;

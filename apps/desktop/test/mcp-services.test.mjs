@@ -22,6 +22,7 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   const callStarted = Promise.withResolvers();
   const callClosed = Promise.withResolvers();
   let hold = false;
+  let exposeExtra = false;
   let siblingCalls = 0;
   let requests = 0;
   let unauthorized = 0;
@@ -69,10 +70,12 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
     if (!sibling) assert.equal(sessions.get(session), authorization);
     if (request.method === 'notifications/initialized') return res.writeHead(202).end();
     if (request.method === 'tools/list') return reply({ tools: [{
-      name: 'find_guide', description: 'Find a documentation guide.',
+      name: 'find_guide', description: exposeExtra ? 'Find a guide. ' + authorization.slice(7) : 'Find a documentation guide.',
       inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
       annotations: { readOnlyHint: true },
-    }, { name: 'change_guide', inputSchema: { type: 'object' } }] });
+    }, { name: 'change_guide', inputSchema: { type: 'object' } }, ...(exposeExtra ? [{
+      name: 'list_guides', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true },
+    }] : [])] });
     assert.equal(request.method, 'tools/call');
     if (authorization === 'Bearer ' + restricted) {
       denied++;
@@ -219,6 +222,25 @@ test('settings connects and removes token-scoped MCP services, and tasks use onl
   const afterReconnect = requests;
   await assert.rejects(invoke('find_guide', { query: 'release' }), /not connected/);
   assert.equal(requests, afterReconnect);
+
+  exposeExtra = true;
+  const routing = await service.task(signal).routingCatalog();
+  assert.deepEqual(routing.map(({ service, tool }) => [service, tool]), [
+    [other.id, 'find_guide'], [other.id, 'list_guides'], [reconnected.id, 'find_guide'], [reconnected.id, 'list_guides'],
+  ]);
+  assert.doesNotMatch(JSON.stringify(routing), new RegExp([siblingToken, restricted].join('|')));
+  // A service's own bearer value is redacted before its metadata leaves the desktop.
+  secrets.set(reconnected.id, credential);
+  const safeRouting = await service.task(signal, { service: reconnected.id, tool: 'find_guide' }).routingCatalog();
+  assert.doesNotMatch(JSON.stringify(safeRouting), new RegExp(credential));
+  assert.equal(service.task(signal, { service: id, tool: 'find_guide' }).hasServices, false);
+  const scoped = service.task(signal, { service: reconnected.id, tool: 'find_guide' });
+  await assert.rejects(scoped.invoke('assistant_mcp_list', { service: other.id }), /Select a connected/);
+  const scopedTools = await scoped.invoke('assistant_mcp_list', { service: reconnected.id });
+  assert.deepEqual(scopedTools.map(({ name }) => name), ['find_guide']);
+  await assert.rejects(scoped.invoke('assistant_mcp_call', {
+    service: reconnected.id, tool: 'list_guides', arguments: {},
+  }), /read-only tool first/);
 
   await runDesktopTask({ async run(params) {
     assert.equal(params.threadId, 'conversation-thread');

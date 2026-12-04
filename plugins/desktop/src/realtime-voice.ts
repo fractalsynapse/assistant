@@ -3,9 +3,15 @@ import { isRecord } from '../../codex/src/protocol.js';
 import type { AudioDevice } from './audio.js';
 import type { DesktopSettings } from './settings.js';
 import { VoiceInput } from './voice-input.js';
+import type { ResumeOffer } from './voice-memory.js';
 import { VoicePeer } from './webrtc.js';
 
 export interface VoiceLink {
+  readonly handlesConversation?: boolean;
+  readonly resumeOffer?: ResumeOffer | undefined;
+  rememberConversation?(text: string): void;
+  newConversation?(): Promise<void>;
+  offeredResume?(id: number): void;
   prepare(): Promise<void>;
   hold(held: boolean): Promise<void> | void;
   feed(frame: Buffer): void;
@@ -14,7 +20,7 @@ export interface VoiceLink {
   close(): Promise<void>;
 }
 
-export type VoiceTranscriptKind = 'delta' | 'final' | 'handoff';
+export type VoiceTranscriptKind = 'delta' | 'final' | 'handoff' | 'delegation';
 
 export class RealtimeVoice implements VoiceLink {
   #opening: Promise<void> | undefined;

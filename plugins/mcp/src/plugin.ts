@@ -6,7 +6,7 @@ import { isRecord } from '../../codex/src/protocol.js';
 import { openDatabase } from '../../journal/src/database.js';
 import { SecretServiceVault, type CredentialVault } from './vault.js';
 import { mcpUrl, useMcpClient } from './client.js';
-import { McpTask } from './task.js';
+import { McpTask, type McpToolScope } from './task.js';
 
 interface McpOptions { path: string; vault?: CredentialVault; http?: typeof fetch }
 
@@ -130,8 +130,9 @@ export class McpService {
     return this.#http(url, { method: 'GET', headers, signal, redirect: 'error' });
   }
 
-  task(signal: AbortSignal): McpTask {
-    return new McpTask(this.list().filter(({ id }) => this.#active.has(id)), signal, this.#connect.bind(this));
+  task(signal: AbortSignal, scope?: McpToolScope): McpTask {
+    return new McpTask(this.list().filter(({ id }) => this.#active.has(id) && (!scope || scope.service === id)),
+      signal, this.#connect.bind(this), scope?.tool);
   }
 
   close(): void {

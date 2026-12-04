@@ -399,6 +399,7 @@ owners rework those surfaces.
 | Initial baseline and technical qualification | [Foundation evidence](foundation-evidence.md). |
 | Hosted worker configuration and operation | [Worker runbook](worker.md). |
 | Desktop operation and local voice verification | [Linux desktop](desktop.md). |
+| Opt-in GPT-Live desktop experiment | [Voice, conversation memory, and MCP routing](gpt-live-prototype.md). |
 | Repository and decision procedure | [Project instructions](../AGENTS.md), [configuration guide](project-configuration.md), and [scaffold maintenance policy](MAINTAINING.md). |
 | Verification and evidence | [Scaffold validation guide](validation.md) and [current scaffold validation results](validation-results.md). Record product acceptance near the gateway and shared contract designs as they are introduced. |
 | Agent framework adoption | [Portable skill](../skills/adopt-fractalsynapse-agent/SKILL.md) and [integration guide with platform handoffs](agent-adoption-guide.md). |
