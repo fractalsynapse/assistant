@@ -233,6 +233,44 @@ test('the timeline resumes only the exact execution and ignores older cursors af
   assert.equal(recovered.notice, undefined);
 });
 
+test('a delayed reply response cannot reopen a completed timeline', async (t) => {
+  const response = Promise.withResolvers();
+  const submitted = Promise.withResolvers();
+  const timelines = [];
+  let reads = 0;
+  let state = { label: 'Build', state: 'waiting', execution: 'execution',
+    request: { id: 'gate', kind: 'question', text: 'Which region?' } };
+  const adapter = {
+    source: 'ArcNexus', scope: arc.scope,
+    async read() { reads++; return state; },
+    async answer() { submitted.resolve(); return response.promise; },
+    timeline(id, _after, _observe, signal) {
+      timelines.push({ id, signal });
+      return new Promise((resolve) => signal.addEventListener('abort', resolve, { once: true }));
+    },
+  };
+  const monitor = new WatchMonitor(new WatchStore(':memory:'), new Map([[arc.connection, adapter]]));
+  t.after(() => monitor.close());
+  monitor.add(arc);
+  await monitor.resume();
+  const answer = monitor.answer(monitor.reply.token, 'east');
+  await submitted.promise;
+  state = { label: 'Completed build', state: 'completed' };
+  await monitor.reconcile();
+  assert.equal(timelines[0].signal.aborted, true);
+  assert.equal(monitor.notice, undefined);
+
+  response.resolve({ label: 'Build', state: 'running', execution: 'execution' });
+  assert.equal(await answer, 'queued');
+  assert.deepEqual(timelines.map(({ id }) => id), ['execution']);
+  assert.equal(monitor.list()[0].label, 'Completed build');
+  assert.equal(monitor.notice.kind, 'completed');
+  assert.equal(monitor.acknowledge(monitor.notice.key), true);
+  await monitor.reconcile();
+  assert.equal(reads, 3);
+  assert.equal(monitor.notice, undefined);
+});
+
 test('restart reports an interrupted ArcNexus reply as uncertain after a gate change', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'assistant-recover-arc-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
