@@ -1872,3 +1872,28 @@ contained no credential. Both service entries survived restart without
 exposing tokens through settings. The capture gate stayed closed between
 holds. These checks exercised the packaged settings and execution paths
 with simulated services and a reused managed sign-in.
+
+### Keep a completed watch closed after a delayed reply
+
+The watch monitor can receive a terminal observation while an earlier reply
+response is still in flight. Record the exact reply outcome when the response
+arrives. Keep the terminal state, final label, and stopped subscriptions.
+Startup and resume can still look up receipts for unresolved replies.
+
+The watch regression uses the SQLite journal and controls the order of two
+adapter responses. It submits one exact reply, reconciles a completed state,
+then releases the older response with a running state. On `52db7e2` the older
+response opened a second timeline session. The corrected monitor preserves
+the queued reply and final label, emits one completion notice, and makes no
+further reconciliation reads for that watch. Use Node.js 24.23.0 for the check.
+
+```sh
+npm run build --workspace @fractalsynapse/agent --workspace @assistant/desktop
+node --test --test-name-pattern='delayed reply response' apps/desktop/test/remote-watch.test.mjs
+```
+
+All 88 workspace tests and `npm run check` passed. The Linux candidate with
+SHA-256 `ae4c1a7364d085374d9cd05ae17e52532ddafbda32ea55c36737869741796210`
+launched and initialized its embedded App Server in offline Debian 13. The
+regression controls adapter responses locally. Live partner acceptance remains
+open.

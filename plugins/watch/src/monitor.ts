@@ -428,6 +428,8 @@ export class WatchMonitor {
 
   #observe(watch: StoredWatch, state: WatchSnapshot): void {
     const { key } = watch;
+    // A reply or reconciliation may return a snapshot taken before another read finished the watch.
+    if (this.store.isTerminal(key)) return;
     if (state.state === 'completed' || state.state === 'failed') {
       this.store.finish(key, state.label, state.state);
       this.#current.delete(key);

@@ -112,6 +112,10 @@ export class WatchStore {
       .run(label, key, label);
   }
 
+  isTerminal(key: string): boolean {
+    return Boolean(this.#database.prepare('SELECT 1 FROM desktop_watches WHERE key = ? AND terminal IS NOT NULL').get(key));
+  }
+
   finish(key: string, label: string, outcome: WatchOutcome): void {
     this.#database.prepare('UPDATE desktop_watches SET label = ?, terminal = ?, access_notice = NULL WHERE key = ? AND terminal IS NULL')
       .run(label, outcome, key);
