@@ -400,6 +400,9 @@ owners rework those surfaces.
 | Hosted worker configuration and operation | [Worker runbook](worker.md). |
 | Desktop operation and local voice verification | [Linux desktop](desktop.md). |
 | Opt-in GPT-Live desktop experiment | [Voice, conversation memory, and MCP routing](gpt-live-prototype.md). |
+| Shared server, workstation provider, and device clients | [Multi-device architecture](multi-device-architecture.md), [phased plan](multi-device-plan.md), and [acceptance checklist](multi-device-checklist.md). |
+| Local shared settings and task inbox server | [Compose server runbook](multi-device-server.md). |
+| Shared sign-in, device enrollment, and experience | [Identity and experience](shared-identity-and-experience.md) and [Keycloak setup](shared-identity-setup.md). |
 | Repository and decision procedure | [Project instructions](../AGENTS.md), [configuration guide](project-configuration.md), and [scaffold maintenance policy](MAINTAINING.md). |
 | Verification and evidence | [Scaffold validation guide](validation.md) and [current scaffold validation results](validation-results.md). Record product acceptance near the gateway and shared contract designs as they are introduced. |
 | Agent framework adoption | [Portable skill](../skills/adopt-fractalsynapse-agent/SKILL.md) and [integration guide with platform handoffs](agent-adoption-guide.md). |

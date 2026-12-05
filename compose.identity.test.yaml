@@ -1,0 +1,20 @@
+services:
+  assistant:
+    image: assistant-server:identity-test
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/assistant/test-ca.crt
+    volumes:
+      - "${ASSISTANT_TEST_KEYCLOAK_FIXTURE:?Set the private fixture directory}/ca.crt:/run/assistant/test-ca.crt:ro"
+  keycloak-test:
+    image: quay.io/keycloak/keycloak:26.7.2@sha256:9d1f1b2b7261ff53c66cb1092dfcdc34a5fb77e81f9e6a6e75b8b6a795de8067
+    command: ["start-dev", "--import-realm", "--http-enabled=false", "--https-port=${ASSISTANT_TEST_KEYCLOAK_PORT:-9443}", "--https-certificate-file=/test/tls.crt", "--https-certificate-key-file=/test/tls.key"]
+    environment:
+      KC_HOSTNAME: https://assistant-keycloak.test:${ASSISTANT_TEST_KEYCLOAK_PORT:-9443}
+    ports:
+      - "127.0.0.1:${ASSISTANT_TEST_KEYCLOAK_PORT:-9443}:${ASSISTANT_TEST_KEYCLOAK_PORT:-9443}"
+    volumes:
+      - "${ASSISTANT_TEST_KEYCLOAK_FIXTURE:?Set the private fixture directory}/keycloak:/test:ro"
+      - "${ASSISTANT_TEST_KEYCLOAK_FIXTURE:?Set the private fixture directory}/realm:/opt/keycloak/data/import:ro"
+    networks:
+      default:
+        aliases: [assistant-keycloak.test]

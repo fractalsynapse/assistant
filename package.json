@@ -5,6 +5,7 @@
   "workspaces": [
     "packages/agent",
     "apps/worker",
+    "apps/server",
     "apps/desktop"
   ],
   "engines": {
@@ -12,8 +13,8 @@
   },
   "scripts": {
     "build": "npm run build --workspaces",
-    "check": "node scripts/check-source.mjs && npm run build --workspace @fractalsynapse/agent && npm run check --workspace @assistant/worker --workspace @assistant/desktop",
-    "test": "npm run build && node --test packages/agent/test/*.test.mjs apps/worker/test/*.test.mjs apps/desktop/test/*.test.mjs",
+    "check": "node scripts/check-source.mjs && npm run build --workspace @fractalsynapse/agent && npm run check --workspace @assistant/worker --workspace @assistant/desktop --workspace @assistant/server",
+    "test": "npm run build && node --test packages/agent/test/*.test.mjs apps/worker/test/*.test.mjs apps/desktop/test/*.test.mjs apps/server/test/*.test.mjs",
     "verify:consumer": "npm run build --workspace @fractalsynapse/agent && node scripts/verify-consumer.mjs",
     "verify:downstream": "npm run build --workspace @fractalsynapse/agent && node scripts/verify-downstream.mjs",
     "verify:compose": "node scripts/verify-compose.mjs",

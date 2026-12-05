@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync, SQLOutputValue } from 'node:sqlite';
 import { openDatabase } from '../../journal/src/database.js';
 
 export interface LocalTask {
@@ -7,6 +7,11 @@ export interface LocalTask {
   status: 'running' | 'waiting' | 'completed' | 'failed' | 'interrupted';
   created: number;
   detail?: string;
+}
+
+function localTask({ id, label, status, created, detail }: Record<string, SQLOutputValue>): LocalTask {
+  return { id: String(id), label: String(label), status: status as LocalTask['status'], created: Number(created),
+    ...(typeof detail === 'string' ? { detail } : {}) };
 }
 
 export class LocalTaskStore {
@@ -34,10 +39,16 @@ export class LocalTaskStore {
   list(): readonly LocalTask[] {
     return this.#database.prepare(
       'SELECT id, label, status, created, detail FROM desktop_tasks ORDER BY created DESC, rowid DESC',
-    ).all().map(({ id, label, status, created, detail }) => ({
-      id: String(id), label: String(label), status: status as LocalTask['status'], created: Number(created),
-      ...(typeof detail === 'string' ? { detail } : {}),
-    }));
+    ).all().map(localTask);
+  }
+
+  get(id: string): LocalTask | undefined {
+    const row = this.#database.prepare('SELECT id, label, status, created, detail FROM desktop_tasks WHERE id=?').get(id);
+    return row ? localTask(row) : undefined;
+  }
+
+  get busy(): boolean {
+    return Boolean(this.#database.prepare("SELECT 1 FROM desktop_tasks WHERE status IN ('running', 'waiting') LIMIT 1").get());
   }
 
   recover(): void {

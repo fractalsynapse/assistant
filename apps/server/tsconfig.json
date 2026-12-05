@@ -1,0 +1,5 @@
+{
+  "extends": "../../packages/agent/tsconfig.json",
+  "compilerOptions": { "declaration": false, "outDir": "dist", "rootDir": "../..", "skipLibCheck": true },
+  "include": ["src/**/*.ts"]
+}

@@ -67,6 +67,18 @@ export class LocalTasks {
     return this.#start(text, undefined, scope);
   }
 
+  assigned(id: string): LocalTask | undefined { return this.store.get(id); }
+
+  get busy(): boolean { return this.store.busy; }
+
+  startAssigned(id: string, text: string): void {
+    if (!this.store.get(id)) this.#start(text, undefined, undefined, id);
+  }
+
+  questionFor(taskId: string): LocalQuestion | undefined {
+    return [...this.#waiting.values()].find(({ input }) => input.taskId === taskId)?.input.question;
+  }
+
   converse(text: string): string {
     return this.#start(text, this.#conversation);
   }
@@ -89,10 +101,10 @@ export class LocalTasks {
     this.#conversation = scope ? { scope, lifetime: new AbortController(), pending: Promise.resolve() } : undefined;
   }
 
-  #start(text: string, conversation?: Conversation, scope?: McpToolScope): string {
+  #start(text: string, conversation?: Conversation, scope?: McpToolScope, id: string = randomUUID()): string {
     if (!text.trim()) throw new Error('A task description is required');
     this.#stop.signal.throwIfAborted();
-    const task: LocalTask = { id: randomUUID(), label: text.trim().slice(0, 110), status: 'running', created: Date.now() };
+    const task: LocalTask = { id, label: text.trim().slice(0, 110), status: 'running', created: Date.now() };
     this.#save(task);
     const run = () => this.#execute(task, text.trim(), conversation, scope);
     const execution = (conversation ? conversation.pending.then(run) : run())
@@ -132,7 +144,15 @@ export class LocalTasks {
   }
 
   answer(token: string, text: string): boolean {
-    const waiting = this.#waiting.values().next().value;
+    return this.#answer(this.#waiting.values().next().value, token, text);
+  }
+
+  answerAssigned(taskId: string, token: string, text: string): boolean {
+    const waiting = [...this.#waiting.values()].find(({ input }) => input.taskId === taskId && input.question.token === token);
+    return this.#answer(waiting, token, text);
+  }
+
+  #answer(waiting: Waiting | undefined, token: string, text: string): boolean {
     if (!waiting) return false;
     const answer = waiting.input.answer(token, text);
     if (answer === 'rejected') return false;

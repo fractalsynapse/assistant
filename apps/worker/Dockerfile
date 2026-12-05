@@ -5,6 +5,7 @@ COPY package.json package-lock.json ./
 COPY packages/agent/package.json packages/agent/tsconfig.json packages/agent/
 COPY apps/worker/package.json apps/worker/tsconfig.json apps/worker/
 COPY apps/desktop/package.json apps/desktop/
+COPY apps/server/package.json apps/server/
 RUN npm ci --workspace @fractalsynapse/agent --workspace @assistant/worker --include-workspace-root --ignore-scripts --no-audit --no-fund
 COPY packages/agent/src packages/agent/src
 COPY apps/worker/src apps/worker/src

@@ -3,7 +3,7 @@ import { isRecord } from './protocol.js';
 
 /** Start device sign-in and await the exact completion emitted by App Server. */
 export async function signInWithDevice(
-  server: AppServer,
+  server: Pick<AppServer, 'signal' | 'onNotification' | 'request'>,
   display: (verificationUrl: string, userCode: string) => void,
   signal: AbortSignal,
 ): Promise<void> {

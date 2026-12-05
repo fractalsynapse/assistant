@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import Opus from 'opusscript';
 import { MediaStreamTrack, RTCPeerConnection, RtpHeader, RtpPacket } from 'werift';
 import { LiveVoice } from '../dist/plugins/desktop/src/live-voice.js';
-import { VoiceMemory } from '../dist/plugins/desktop/src/voice-memory.js';
+import { VoiceMemory } from '../dist/plugins/voice/src/voice-memory.js';
 
 test('GPT-Live uses native WebRTC, routes client delegation, and speaks a cold announcement without capture', { timeout: 12000 }, async () => {
   const remote = [];

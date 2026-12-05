@@ -1,0 +1,11 @@
+services:
+  assistant:
+    environment:
+      ASSISTANT_OIDC_ISSUER: ${ASSISTANT_OIDC_ISSUER:?Set the HTTPS Keycloak realm issuer}
+      ASSISTANT_OIDC_CLIENT_ID: ${ASSISTANT_OIDC_CLIENT_ID:?Set the Assistant client ID}
+      ASSISTANT_OIDC_OWNER_SUBJECT: ${ASSISTANT_OIDC_OWNER_SUBJECT:?Set the owner subject}
+      ASSISTANT_OIDC_CLIENT_SECRET_FILE: /run/secrets/assistant_oidc
+    secrets: !override [assistant_provider, assistant_oidc]
+secrets:
+  assistant_oidc:
+    file: ${ASSISTANT_OIDC_CLIENT_SECRET:?Set the path to the Keycloak client secret file}

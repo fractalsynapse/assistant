@@ -3,7 +3,7 @@ import { isRecord } from '../../codex/src/protocol.js';
 import type { AudioDevice } from './audio.js';
 import type { DesktopSettings } from './settings.js';
 import { VoiceInput } from './voice-input.js';
-import type { ResumeOffer } from './voice-memory.js';
+import type { ResumeOffer } from '../../voice/src/voice-memory.js';
 import { VoicePeer } from './webrtc.js';
 
 export interface VoiceLink {

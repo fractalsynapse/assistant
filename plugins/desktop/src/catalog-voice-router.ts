@@ -1,6 +1,6 @@
 import { isRecord } from '../../codex/src/protocol.js';
 import type { McpRoutingTool, McpToolScope } from '../../mcp/src/task.js';
-import type { VoiceTextModel } from './voice-text-model.js';
+import type { VoiceTextModel } from '../../voice/src/voice-text-model.js';
 
 const catalogTtlMs = 30_000;
 const confirmationMs = 30_000;

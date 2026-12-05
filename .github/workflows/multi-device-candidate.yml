@@ -1,0 +1,107 @@
+name: Multi-device staging candidate
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - ".github/workflows/multi-device-candidate.yml"
+      - ".dockerignore"
+      - "apps/android/**"
+      - "apps/desktop/**"
+      - "apps/server/**"
+      - "assets/**"
+      - "compose.server*.yaml"
+      - "packages/agent/**"
+      - "plugins/**"
+      - "scripts/**"
+      - "package*.json"
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+jobs:
+  server-and-workstation:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.23.0
+      - name: Verify the workspace
+        run: |
+          npm ci
+          npm run check
+          npm test
+      - name: Build and start the Compose server image
+        run: |
+          docker build -f apps/server/Dockerfile -t assistant-server:local .
+          fixture=$(mktemp -d "$RUNNER_TEMP/assistant-server.XXXXXX")
+          trap 'docker compose --env-file "$fixture/compose.env" -p assistant-ci -f compose.server.yaml down --volumes' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1             -addext subjectAltName=IP:127.0.0.1 -keyout "$fixture/tls.key" -out "$fixture/tls.crt"
+          openssl rand -hex 24 > "$fixture/owner"
+          openssl rand -hex 24 > "$fixture/provider"
+          chmod 644 "$fixture"/{tls.key,tls.crt,owner,provider}
+          cat > "$fixture/compose.env" <<ENV
+          ASSISTANT_TLS_CERT=$fixture/tls.crt
+          ASSISTANT_TLS_KEY=$fixture/tls.key
+          ASSISTANT_OWNER_SECRET=$fixture/owner
+          ASSISTANT_PROVIDER_SECRET=$fixture/provider
+          ASSISTANT_DEMO=1
+          ENV
+          docker compose --env-file "$fixture/compose.env" -p assistant-ci -f compose.server.yaml up --wait --no-build
+          curl -fsS --cacert "$fixture/tls.crt" https://127.0.0.1:8443/v1/auth | jq -e '.mode == "passcode"'
+          curl -fsS --cacert "$fixture/tls.crt" https://127.0.0.1:8443/assets/assistant-theme.css -o "$fixture/served.css"
+          cmp assets/assistant-theme.css "$fixture/served.css"
+      - name: Build and launch the embedded workstation provider
+        run: |
+          provider="$RUNNER_TEMP/assistant-provider-linux-x64"
+          node scripts/build-desktop.mjs --provider --output "$provider"
+          fixture=$(mktemp -d "$RUNNER_TEMP/assistant-provider.XXXXXX")
+          openssl rand -hex 24 > "$fixture/provider"
+          node -e 'const root=process.argv[1]; process.stdout.write(JSON.stringify({origin:"https://127.0.0.1:8443",state:root+"/state",workspace:root,providerFile:root+"/provider"}))' "$fixture" > "$fixture/config.json"
+          HOME="$fixture" "$provider" --config "$fixture/config.json" --doctor
+          "$provider" --notices > "$fixture/notices.txt"
+          grep -q 'Codex LICENSE' "$fixture/notices.txt"
+      - name: Archive the staging server and provider
+        if: github.event_name == 'push'
+        run: |
+          output="$RUNNER_TEMP/multi-device-staging"
+          mkdir -p "$output/server"
+          docker save assistant-server:local | gzip -1 > "$output/server/assistant-server-linux-x64.tar.gz"
+          cp compose.server.yaml compose.server.identity.yaml compose.server.voice.yaml "$output/server/"
+          tar -czf "$output/assistant-provider-linux-x64.tar.gz"             -C "$RUNNER_TEMP" assistant-provider-linux-x64
+          (cd "$output" && sha256sum assistant-provider-linux-x64.tar.gz server/* > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'push'
+        with:
+          name: assistant-server-and-provider-${{ github.sha }}
+          path: ${{ runner.temp }}/multi-device-staging
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build and verify a test-signed Android APK
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          umask 077
+          export ASSISTANT_ANDROID_KEYSTORE="$RUNNER_TEMP/assistant-staging.p12"
+          export ASSISTANT_ANDROID_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$ASSISTANT_ANDROID_KEYSTORE" -storetype PKCS12             -storepass:env ASSISTANT_ANDROID_KEYSTORE_PASSWORD -alias assistant -keyalg RSA -keysize 2048             -validity 30 -dname "CN=Assistant Staging Test"
+          output="$RUNNER_TEMP/android-staging"
+          bash apps/android/build.sh "$output/assistant-android-staging.apk"
+          (cd "$output" && sha256sum assistant-android-staging.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'push'
+        with:
+          name: assistant-android-${{ github.sha }}
+          path: ${{ runner.temp }}/android-staging
+          if-no-files-found: error

@@ -158,3 +158,30 @@ test('conversation turns resume for the same account and wait independently of b
     await restored.close();
   }
 });
+
+test('an assigned task uses its durable receipt across repeated polling and restart', async (context) => {
+  const directory = await mkdtemp(join(tmpdir(), 'assistant-assigned-'));
+  context.after(() => rm(directory, { force: true, recursive: true }));
+  const path = join(directory, 'tasks.sqlite');
+  let starts = 0;
+  const opened = new AbortController();
+  const server = { signal: opened.signal, onNotification: () => () => {},
+    async request(method) {
+      if (method === 'thread/start') starts++;
+      throw new Error('Fixture finishes without opening an external thread');
+    },
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const store = new LocalTaskStore(path);
+    const tasks = new LocalTasks(server, store, directory, () => {});
+    try {
+      tasks.startAssigned('assignment', 'Read the marker');
+      tasks.startAssigned('assignment', 'Read the marker');
+      await until(() => tasks.assigned('assignment')?.status === 'failed');
+      assert.equal(starts, 1);
+    } finally {
+      await tasks.close();
+      store.close();
+    }
+  }
+});

@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Fractal Synapse Assistant</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">@font/instrument_sans</item>
+        <item name="android:textColorPrimary">@color/assistant_ink</item>
+        <item name="android:textColorSecondary">@color/assistant_muted</item>
+        <item name="android:textColorHint">@color/assistant_muted</item>
+        <item name="android:colorAccent">@color/assistant_primary</item>
+        <item name="android:colorControlNormal">@color/assistant_control</item>
+        <item name="android:colorControlHighlight">@color/assistant_focus</item>
+        <item name="android:windowLightStatusBar">@bool/assistant_light_bars</item>
+        <item name="android:statusBarColor">@color/assistant_canvas</item>
+        <item name="android:navigationBarColor">@color/assistant_canvas</item>
+        <item name="android:windowLightNavigationBar">@bool/assistant_light_bars</item>
+        <item name="android:windowBackground">@color/assistant_canvas</item>
+    </style>
+</resources>
