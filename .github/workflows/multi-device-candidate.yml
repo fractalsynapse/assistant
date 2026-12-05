@@ -38,6 +38,7 @@ jobs:
           npm test
       - name: Build and start the Compose server image
         run: |
+          chmod -R go-rwx assets
           docker build -f apps/server/Dockerfile -t assistant-server:local .
           fixture=$(mktemp -d "$RUNNER_TEMP/assistant-server.XXXXXX")
           trap 'docker compose --env-file "$fixture/compose.env" -p assistant-ci -f compose.server.yaml down --volumes' EXIT
