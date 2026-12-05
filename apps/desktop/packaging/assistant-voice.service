@@ -1,0 +1,14 @@
+[Unit]
+Description=Fractal Synapse Assistant voice and status applet
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/env %h/.local/bin/assistant-server-voice
+Restart=on-failure
+RestartSec=4s
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target

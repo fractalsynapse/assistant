@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assistant experience concept</title>
+  <link rel="stylesheet" href="../../assets/assistant-theme.css">
+  <link rel="stylesheet" href="assistant-experience.css">
+  <script defer src="assistant-experience.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wordmark"><img class="brand" src="../../assets/assistant-logo.png" alt=""> Fractal Synapse</div>
+    <label class="appearance">Appearance <select id="appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  </header>
+  <main>
+    <header class="intro">
+      <h1>Assistant design preview</h1>
+      <p>Try a conversation, answer a task question, or review signed-in devices.</p>
+    </header>
+    <nav class="surfaces" aria-label="Preview surface">
+      <button data-show="phone" aria-pressed="true">Phone</button>
+      <button data-show="overlay" aria-pressed="false">Side button</button>
+      <button data-show="web" aria-pressed="false">Shared web</button>
+      <button data-show="ubuntu" aria-pressed="false">Ubuntu tray</button>
+    </nav>
+
+    <div class="stage">
+      <section id="phone" class="preview phone-preview">
+        <div class="layout-choice" aria-label="Phone home direction">
+          <button data-direction="conversation" aria-pressed="true">Conversation first</button>
+          <button data-direction="inbox" aria-pressed="false">Inbox first</button>
+        </div>
+        <div class="phone">
+          <header class="phone-top"><span>9:41</span><span aria-hidden="true">▮▮▮ ▰</span></header>
+          <div class="phone-inner">
+            <div class="app-head"><span class="app-name"><img class="brand" src="../../assets/assistant-logo.png" alt=""> Assistant</span><button class="avatar" aria-label="Show account and devices" data-web="devices">A</button></div>
+            <section class="phone-home">
+              <div class="voice">
+                <p class="eyebrow mic-status" aria-live="polite"><i></i><span>MIC OFF</span></p>
+                <h2>What’s on<br>your mind?</h2>
+                <button class="talk" data-voice="phone"><span aria-hidden="true">⏺</span> <span>Talk to Assistant</span></button>
+                <p class="voice-result" aria-live="polite"></p>
+              </div>
+              <article class="question">
+                <p class="eyebrow"><span class="dot"></span> NEEDS YOU</p>
+                <h3>Which report should I send?</h3>
+                <p>Monthly summary · Codex</p>
+                <button class="quiet" data-question>Open question <span aria-hidden="true">↗</span></button>
+              </article>
+            </section>
+            <section class="phone-tasks" hidden>
+              <h2>Tasks</h2>
+              <article class="question"><p class="eyebrow"><span class="dot"></span> NEEDS YOU</p><h3>Monthly summary</h3><p>Which report should I send?</p><button class="quiet" data-question>Open question ↗</button></article>
+              <article class="web-row"><div><strong>Check document links</strong><p>Codex</p></div><span class="pill progress">In progress</span></article>
+            </section>
+            <section class="phone-settings" hidden>
+              <h2>Settings</h2><p>Signed in on this device</p>
+              <button class="quiet" data-web="settings">Open shared settings ↗</button>
+              <button class="quiet" data-web="devices">Manage devices ↗</button>
+            </section>
+            <footer class="phone-nav"><button data-phone-page="home" aria-current="page">Home</button><button data-phone-page="tasks">Tasks</button><button data-phone-page="settings">Settings</button></footer>
+          </div>
+        </div>
+      </section>
+
+      <section id="overlay" class="preview" hidden>
+        <div class="phone wallpaper">
+          <header class="phone-top"><span>9:41</span><span aria-hidden="true">▮▮▮ ▰</span></header>
+          <div class="background-app" aria-hidden="true"><div></div><div></div><div></div></div>
+          <button class="open-overlay quiet" hidden>Open with Side button</button>
+          <div class="sheet">
+            <div class="handle" aria-hidden="true"></div>
+            <div class="app-head"><span class="app-name"><img class="brand" src="../../assets/assistant-logo.png" alt=""> Assistant</span><button class="quiet" data-close>Done</button></div>
+            <p class="eyebrow mic-status" aria-live="polite"><i></i><span>MIC OFF</span></p>
+            <button class="talk" data-voice="overlay"><span aria-hidden="true">⏺</span> <span>Talk to Assistant</span></button>
+            <p class="voice-result" aria-live="polite"></p>
+            <article class="question overlay-question">
+              <p class="eyebrow"><span class="dot"></span> NEEDS YOU</p>
+              <h3>Which report should I send?</h3>
+              <button class="quiet" data-question>Open question <span aria-hidden="true">↗</span></button>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="web" class="preview" hidden>
+        <div class="web">
+          <div class="app-head web-head"><span class="app-name"><img class="brand" src="../../assets/assistant-logo.png" alt=""> Assistant</span><span class="account"><span class="avatar" aria-hidden="true">A</span> Signed in</span></div>
+          <div class="web-layout">
+            <nav aria-label="Assistant pages">
+              <button data-web="inbox" aria-current="page">Inbox</button><button data-web="settings">Settings</button><button data-web="devices">Devices</button>
+            </nav>
+            <div class="web-content">
+              <section id="inbox">
+                <p class="eyebrow">WORKSPACE</p><h2>Task inbox</h2>
+                <article class="question"><p class="eyebrow"><span class="dot"></span> NEEDS YOU</p><h3>Monthly summary</h3><p>Which report should I send?</p><button class="quiet" data-question>Open question ↗</button></article>
+                <article class="web-row"><div><strong>Check document links</strong><p>Codex · Ubuntu workstation</p></div><span class="pill progress">In progress</span></article>
+                <article class="web-row"><div><strong>Summarize meeting notes</strong><p>Codex · Ubuntu workstation</p></div><span class="pill done">Completed</span></article>
+              </section>
+              <section id="settings" hidden>
+                <p class="eyebrow">WORKSPACE</p><h2>Shared settings</h2>
+                <label class="field">Persona<textarea rows="3">Keep replies brief and tell me when a task needs a decision.</textarea></label>
+                <label class="field">Voice<select><option>Alloy</option><option>Marin</option><option>Cedar</option></select></label>
+                <label class="field"><span>Remember my recent conversations</span><input type="checkbox" checked></label>
+                <button class="talk compact" data-save>Save settings</button><p class="saved" role="status"></p>
+              </section>
+              <section id="devices" hidden>
+                <p class="eyebrow">ACCOUNT</p><h2>Devices</h2><p>One Keycloak account. Manage access for each device.</p>
+                <article class="web-row"><div><strong>Firefox on Ubuntu</strong><p>This browser</p></div><span class="pill done">Active</span></article>
+                <article class="web-row"><div><strong>Galaxy S21 Ultra</strong><p>Android · active today</p></div><button class="quiet" data-revoke="Galaxy S21 Ultra">Revoke</button></article>
+                <article class="web-row"><div><strong>Ubuntu workstation</strong><p>Desktop voice · active today</p></div><button class="quiet" data-revoke="Ubuntu workstation">Revoke</button></article>
+                <details>
+                  <summary>Connect another device</summary>
+                  <p>Copy the code on the device you’re connecting and confirm it in the browser.</p>
+                  <div class="pair-code"><div><label for="demo-code">Device code</label><input id="demo-code" value="482720" readonly></div><button class="quiet" id="copy-code">Copy</button></div>
+                  <p id="pair-status" role="status">Assistant connects automatically after approval.</p>
+                </details>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="ubuntu" class="preview" hidden>
+        <div class="ubuntu">
+          <div class="ubuntu-bar"><span>Dec 5&nbsp;&nbsp; 9:41</span><button class="tray-icon" aria-expanded="true" aria-controls="tray" aria-label="Toggle Assistant status menu"><img src="../../assets/assistant-logo.png" alt=""></button></div>
+          <div class="tray" id="tray">
+            <div class="app-head"><span class="app-name"><img class="brand" src="../../assets/assistant-logo.png" alt=""> Assistant</span><kbd>F12</kbd></div>
+            <p class="tray-status" aria-live="polite">Ready · Mic off</p>
+            <div class="tray-actions">
+              <button data-pause>Pause voice</button><button data-mute>Mute spoken updates</button>
+              <button data-web="inbox">Open inbox <span aria-hidden="true">↗</span></button><button data-web="settings">Settings <span aria-hidden="true">↗</span></button>
+            </div>
+            <div class="provider"><span class="dot"></span> Codex workstation connected</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="question-dialog">
+    <form method="dialog"><button class="quiet close" value="cancel">Close</button></form>
+    <p class="eyebrow">MONTHLY SUMMARY · CODEX</p><h2>Which report should I send?</h2>
+    <p>Both versions are ready. Choose the short summary or the full report.</p>
+    <form id="answer"><label class="field">Answer<select required><option value="">Choose an answer</option><option>Short summary</option><option>Full report</option></select></label><button class="talk compact">Send answer</button></form>
+  </dialog>
+  <dialog id="revoke-dialog">
+    <h2>Revoke access?</h2><p class="revoke-detail"></p>
+    <form method="dialog" class="dialog-buttons"><button class="quiet" value="cancel">Cancel</button><button class="talk compact" value="revoke">Revoke device</button></form>
+  </dialog>
+</body>
+</html>

@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isRecord } from '../../codex/src/protocol.js';
 import { defaultShortcut, shortcutBinding } from './shortcut-binding.js';
+import { defaultPersona, defaultWatchMinutes, voices } from '../../voice/src/preferences.js';
 
-export const voices = ['default', 'marin', 'cedar', 'alloy', 'sage', 'verse'] as const;
+export { voices };
 
 export interface DesktopSettings {
   shortcut: string;
@@ -14,7 +15,7 @@ export interface DesktopSettings {
 }
 
 const defaults: DesktopSettings = {
-  shortcut: defaultShortcut, voice: 'default', persona: 'Brief, clear and calm.', paused: false, watchMinutes: 5,
+  shortcut: defaultShortcut, voice: 'default', persona: defaultPersona, paused: false, watchMinutes: defaultWatchMinutes,
 };
 
 export class SettingsStore {

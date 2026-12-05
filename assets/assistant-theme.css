@@ -1,0 +1,41 @@
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("fonts/instrument_sans.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("fonts/ibm_plex_mono.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+:root {
+  color-scheme: light dark;
+  --canvas: light-dark(#F4F6FB, #101825);
+  --surface: light-dark(#FFFFFF, #172233);
+  --subtle: light-dark(#EDF1F8, #1E2B40);
+  --raised: light-dark(#FFFFFF, #233249);
+  --ink: light-dark(#18243A, #EFF4FF);
+  --muted: light-dark(#4E5D75, #AFBBD0);
+  --line: light-dark(#D8E0ED, #34445D);
+  --control: light-dark(#7D899F, #7588A4);
+  --primary: light-dark(#234D9A, #9BBBFF);
+  --hover: light-dark(#1A3C7B, #B1C9FF);
+  --on-primary: light-dark(#FFFFFF, #102349);
+  --link: light-dark(#1B4A91, #AAC7FF);
+  --focus: light-dark(#265BB4, #AAC7FF);
+  --selected: light-dark(#E6EEFC, #243956);
+  --success: light-dark(#176342, #94DAB6);
+  --success-tint: light-dark(#E4F4EB, #16372E);
+  --attention: light-dark(#72430E, #F8CB85);
+  --attention-tint: light-dark(#FFF1D8, #402C20);
+  --error: light-dark(#932B41, #FFA9B6);
+  --error-tint: light-dark(#FBE9EE, #482A36);
+  --info: light-dark(#284D83, #B1CEFF);
+  --info-tint: light-dark(#E6F0FD, #203958);
+  --body: "Instrument Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}

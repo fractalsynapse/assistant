@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { VoiceMemory } from '../dist/plugins/desktop/src/voice-memory.js';
+import { VoiceMemory } from '../dist/plugins/voice/src/voice-memory.js';
 
 test('a private voice profile restores summaries and offers an interrupted topic once', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'voice-memory-'));

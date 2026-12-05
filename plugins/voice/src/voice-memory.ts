@@ -29,7 +29,7 @@ interface MemoryRow {
   offered: number;
 }
 
-/** Recent voice context scoped to one private desktop profile. */
+/** Recent voice context scoped to one private Assistant profile. */
 export class VoiceMemory {
   readonly #db: DatabaseSync;
   readonly #pending = new Set<Promise<void>>();

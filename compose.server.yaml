@@ -1,0 +1,31 @@
+services:
+  assistant:
+    image: assistant-server:local
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    environment:
+      ASSISTANT_ORIGIN: ${ASSISTANT_ORIGIN:-https://127.0.0.1:8443}
+      ASSISTANT_DEMO: ${ASSISTANT_DEMO:-0}
+      ASSISTANT_OWNER_FILE: /run/secrets/assistant_owner
+      ASSISTANT_PROVIDER_FILE: /run/secrets/assistant_provider
+    ports:
+      - "${ASSISTANT_BIND:-127.0.0.1}:${ASSISTANT_PORT:-8443}:8443"
+    secrets: [assistant_owner, assistant_provider]
+    volumes:
+      - assistant-data:/data
+      - "${ASSISTANT_TLS_CERT:?Set ASSISTANT_TLS_CERT}:/run/assistant/tls.crt:ro"
+      - "${ASSISTANT_TLS_KEY:?Set ASSISTANT_TLS_KEY}:/run/assistant/tls.key:ro"
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('node:https').get('https://127.0.0.1:8443/healthz',{rejectUnauthorized:false},r=>{r.resume();if(r.statusCode!==200)process.exitCode=1}).on('error',()=>{process.exitCode=1})"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    restart: unless-stopped
+secrets:
+  assistant_owner:
+    file: ${ASSISTANT_OWNER_SECRET:-/dev/null}
+  assistant_provider:
+    file: ${ASSISTANT_PROVIDER_SECRET:?Set ASSISTANT_PROVIDER_SECRET}
+volumes:
+  assistant-data:

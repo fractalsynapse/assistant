@@ -6,6 +6,7 @@ import ts from 'typescript';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const roots = ['apps', 'packages', 'plugins', 'scripts'];
 const codeExtensions = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts']);
+const nativeExtensions = new Set(['.java']);
 const generated = new Set(['dist', 'node_modules']);
 const problems = [];
 let checked = 0;
@@ -16,7 +17,7 @@ async function* sourceFiles(directory) {
     const path = join(directory, entry.name);
     if (entry.isDirectory() && !generated.has(entry.name)) {
       yield* sourceFiles(path);
-    } else if (entry.isFile() && codeExtensions.has(extname(path))) {
+    } else if (entry.isFile() && (codeExtensions.has(extname(path)) || nativeExtensions.has(extname(path)))) {
       yield path;
     }
   }
@@ -39,7 +40,7 @@ for (const directory of await readdir(root)) {
     const source = await readFile(file, 'utf8');
     const lines = source.split('\n').length - Number(source.endsWith('\n'));
     if (lines > 500) problems.push(relative(root, file) + ' has ' + lines + ' lines (limit 500)');
-    checkImports(file, source);
+    if (codeExtensions.has(extname(file))) checkImports(file, source);
     checked++;
   }
 }

@@ -1,0 +1,9 @@
+services:
+  assistant:
+    environment:
+      ASSISTANT_LIVE_KEY_FILE: /run/secrets/assistant_live
+    secrets:
+      - assistant_live
+secrets:
+  assistant_live:
+    file: ${ASSISTANT_LIVE_KEY_SECRET:?Set ASSISTANT_LIVE_KEY_SECRET}

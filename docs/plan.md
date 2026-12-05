@@ -4,6 +4,9 @@ Use the [architecture](architecture.md) for design standards and identifiers.
 Use the [acceptance checklist](checklist.md) to run and record the checks.
 This plan orders the work and defines what ships in the MVP.
 
+The [multi-device plan](multi-device-plan.md) covers the shared server,
+workstation provider, and additional clients as a separate delivery sequence.
+
 ## What ships
 
 - A **published npm package** with the shared TypeScript framework, public

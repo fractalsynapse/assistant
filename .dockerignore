@@ -1,6 +1,11 @@
 **
 !package.json
 !package-lock.json
+!assets/
+!assets/assistant-logo.png
+!assets/assistant-theme.css
+!assets/fonts/
+!assets/fonts/**
 !packages/
 !packages/agent/
 !packages/agent/package.json
@@ -13,6 +18,13 @@
 !apps/worker/tsconfig.json
 !apps/worker/src/
 !apps/worker/src/**
+!apps/desktop/
+!apps/desktop/package.json
+!apps/server/
+!apps/server/package.json
+!apps/server/tsconfig.json
+!apps/server/src/
+!apps/server/src/**
 !plugins/
 !plugins/**
 !scripts/

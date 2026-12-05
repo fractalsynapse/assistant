@@ -3,6 +3,25 @@
 Use the exact version or digest when installing and reviewing a release.
 The [MVP checklist](checklist.md) records acceptance and open checks.
 
+## Multi-device staging artifacts
+
+A push to `staging` runs the **Multi-device staging candidate** workflow.
+Use the successful run for the exact commit. Its checksummed artifacts contain
+the shared server image archive and Compose overlays, the embedded Linux x64
+workstation provider, and the Android test APK. The Ubuntu applet and its user
+service live in the staged source tree. See the
+[workstation install instructions](multi-device-handoff.md#local-installation-and-operation).
+
+Verify `SHA256SUMS` in each download. Load the server archive with
+`docker load -i server/assistant-server-linux-x64.tar.gz` and use the supplied
+Compose manifest. The normal voice and Keycloak overlays use operator-provided
+secret files. [Compose server runbook](multi-device-server.md) · [Identity setup](shared-identity-setup.md)
+
+The Android workflow signs a fresh test APK with an ephemeral key for each
+run. Use a fresh test install or sign the staged source with your established
+key when upgrading an existing test installation. The public release and
+physical-device gates are tracked in the [multi-device checklist](multi-device-checklist.md#pre-tablet-gates).
+
 ## Agent adoption skill 0.1.0
 
 The skill covers embedding the published package, reusing the Codex App Server

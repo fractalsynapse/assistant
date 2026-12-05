@@ -13,10 +13,10 @@ import { DesktopShortcut, ShortcutGate } from './shortcut.js';
 import { LocalTaskStore } from './task-store.js';
 import { LocalTasks, type DesktopTaskProfile } from './tasks.js';
 import { VoiceController } from './voice-controller.js';
-import { VoiceMemory } from './voice-memory.js';
-import { VoiceSummarizer } from './voice-summary.js';
+import { VoiceMemory } from '../../voice/src/voice-memory.js';
+import { VoiceSummarizer } from '../../voice/src/voice-summary.js';
 import { CatalogVoiceRouter, classifyCatalogRequest } from './catalog-voice-router.js';
-import { VoiceTextModel } from './voice-text-model.js';
+import { VoiceTextModel } from '../../voice/src/voice-text-model.js';
 
 interface DesktopOptions {
   stateDirectory: string;

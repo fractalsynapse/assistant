@@ -16,11 +16,11 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const run = promisify(execFile);
 const nodeVersion = 'v24.23.0';
 const sentinelFuse = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2';
-const { values } = parseArgs({ options: { output: { type: 'string' }, archive: { type: 'string' } } });
+const { values } = parseArgs({ options: { output: { type: 'string' }, archive: { type: 'string' }, provider: { type: 'boolean' } } });
 if (process.platform !== 'linux' || process.arch !== 'x64' || process.version !== nodeVersion) {
   throw new Error('Build the Linux x86-64 executable with Node.js ' + nodeVersion);
 }
-const output = resolve(values.output ?? join(root, 'apps/desktop/dist/assistant-linux-x64'));
+const output = resolve(values.output ?? join(root, values.provider ? 'apps/desktop/dist/assistant-provider-linux-x64' : 'apps/desktop/dist/assistant-linux-x64'));
 await mkdir(dirname(output), { recursive: true });
 const work = await mkdtemp(join(dirname(output), '.assistant-sea-'));
 
@@ -75,7 +75,7 @@ try {
   const entry = join(work, 'application.cjs');
   const bundled = await build({
     absWorkingDir: root,
-    entryPoints: ['apps/desktop/src/main.ts'], outfile: entry,
+    entryPoints: [values.provider ? 'apps/desktop/src/provider.ts' : 'apps/desktop/src/main.ts'], outfile: entry,
     platform: 'node', target: 'node24', format: 'cjs', bundle: true, metafile: true, legalComments: 'eof',
   });
   const noticeFile = join(work, 'notices.txt');

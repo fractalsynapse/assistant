@@ -1,6 +1,6 @@
 import { isRecord } from '../../codex/src/protocol.js';
 
-/** Small stateless text requests used by the Live desktop adapter. */
+/** Small stateless text requests used by the Live voice adapters. */
 export class VoiceTextModel {
   constructor(private readonly key: string, private readonly request: typeof fetch = fetch) {}
 

@@ -3,7 +3,7 @@ import { EventEmitter, once } from 'node:events';
 import { isRecord } from '../../codex/src/protocol.js';
 import type { AudioDevice } from './audio.js';
 import { VoiceInput } from './voice-input.js';
-import type { ResumeOffer, VoiceExchange, VoiceMemory } from './voice-memory.js';
+import type { ResumeOffer, VoiceExchange, VoiceMemory } from '../../voice/src/voice-memory.js';
 import type { VoiceLink, VoiceTranscriptKind } from './realtime-voice.js';
 import type { DesktopSettings } from './settings.js';
 import { VoicePeer } from './webrtc.js';
