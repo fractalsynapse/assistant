@@ -40,7 +40,7 @@ const actions = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL, spacing: 8
 const open = Gtk.LinkButton.new_with_label(url, 'Open approval page');
 const copy = new Gtk.Button({label: 'Copy link'});
 copy.connect('clicked', () => {
-  const clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD);
+  const clipboard = Gtk.Clipboard.get(Gdk.Atom.intern('CLIPBOARD', false));
   clipboard.set_text(url, -1);
   clipboard.store();
   copy.set_label('Link copied');
