@@ -117,3 +117,8 @@ See the [design and acceptance instructions](shared-identity-and-experience.md#a
   settings, tasks, device sessions and voice capabilities preserved.
 - [x] The desktop dashboard and local Keycloak pilot stayed signed in together
   in one browser on different ports of the same host.
+- [x] The Ubuntu applet and Samsung Galaxy S21 Ultra enrolled as separate devices
+  on the same local Keycloak pilot. The owner confirmed that both showed the
+  updated Persona and the same inbox task. The owner answered the scripted
+  provider's question through Ubuntu voice and saw the result on the phone.
+  The temporary Persona was restored after the check.

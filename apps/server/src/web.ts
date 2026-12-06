@@ -8,7 +8,7 @@ const page = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta n
 <title>Fractal Synapse Assistant</title><link rel="icon" href="/assistant-logo.png"><link rel="stylesheet" href="/assets/assistant-theme.css"><link rel="stylesheet" href="/app.css"><script src="/app.js" defer></script></head>
 <body><header><div><h1 class="wordmark"><img src="/assistant-logo.png" alt=""> Assistant</h1><p id="status" aria-live="polite"></p></div></header>
 <main>
-<section id="login" hidden><h2>Sign in</h2><p><a class="sign-in-link" id="keycloak" href="/v1/auth/start" hidden>Sign in with Keycloak</a></p><form id="sign-in" hidden>
+<section id="login" hidden><h2>Sign in</h2><p><a class="primary-link" id="keycloak" href="/v1/auth/start" hidden>Sign in with Keycloak</a></p><form id="sign-in" hidden>
 <label>Device name <input name="device" autocomplete="off" maxlength="80" required></label>
 <label>Owner passcode <input name="passcode" type="password" autocomplete="current-password" maxlength="256" required></label>
 <button>Sign in</button></form></section>
