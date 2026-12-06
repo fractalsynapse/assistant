@@ -84,8 +84,8 @@ artifact identity for each platform.
 - [x] Select the conversation-first direction in the [Assistant experience concept](mockups/assistant-experience.html).
 - [ ] Verify the approved screens in assembled web and Android builds.
 - [x] Verify the redesigned S21 Ultra flows with the local Keycloak pilot.
-- [ ] Verify Ubuntu's persistent status applet across a graphical login.
-- [ ] Run Galaxy Tab S7+ default-assistant and cross-device voice acceptance.
+- [x] Verify Ubuntu's persistent status applet across a graphical login.
+- [ ] Run Galaxy Tab S7+ default-assistant and cross-device voice acceptance. **On hold.**
 
 See the [design and acceptance instructions](shared-identity-and-experience.md#acceptance-before-tablet-rollout).
 
@@ -109,7 +109,10 @@ See the [design and acceptance instructions](shared-identity-and-experience.md#a
   another app and opened the conversation home automatically after Keycloak
   approval and return.
 - [x] Enable Ubuntu's persistent user unit and verify one branded tray item before logout.
-- [ ] Verify the persistent Ubuntu unit starts and registers its tray item in a new graphical login.
+- [x] On December 6, 2026, a fresh Ubuntu graphical login started the persistent
+  unit. Its first launch exited with the applet unavailable, and systemd's
+  automatic retry registered one branded tray item. The owner confirmed it
+  appeared on its own and opened Settings with the existing browser sign-in.
 - [x] The existing desktop dashboard received the refreshed web UI with its
   settings, tasks, device sessions and voice capabilities preserved.
 - [x] The desktop dashboard and local Keycloak pilot stayed signed in together
