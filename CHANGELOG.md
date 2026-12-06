@@ -15,4 +15,7 @@
 
 ### Changed
 
+- Show the Ubuntu device pairing code and approval link together, with controls
+  to open or copy the link. Focus the link back to Assistant after approval (#75).
+
 - Make agent guidance a generic, technology-neutral starter (#1).

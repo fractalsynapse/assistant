@@ -28,10 +28,10 @@ label{display:grid;gap:.25rem;font-weight:580}
 .check{display:flex;align-items:center}
 input,textarea,select,button{font:inherit}
 input:not([type=checkbox]),textarea,select{width:100%;padding:.55rem .65rem;border:1px solid var(--control);border-radius:6px;background:var(--surface);color:var(--ink)}
-button,.sign-in-link{min-height:44px;justify-self:start;padding:.5rem .85rem;border:1px solid var(--primary);border-radius:6px;background:var(--primary);color:var(--on-primary);cursor:pointer;font-weight:620}
-button:not(.quiet):hover,.sign-in-link:hover{background:var(--hover)}
+button,.primary-link{min-height:44px;justify-self:start;padding:.5rem .85rem;border:1px solid var(--primary);border-radius:6px;background:var(--primary);color:var(--on-primary);cursor:pointer;font-weight:620}
+button:not(.quiet):hover,.primary-link:hover{background:var(--hover)}
 button.quiet{background:transparent;color:var(--primary)}
-.sign-in-link{display:inline-flex;align-items:center;text-decoration:none}
+.primary-link{display:inline-flex;align-items:center;text-decoration:none}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .actions,.item{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}
 .item{padding:.7rem 0;border-bottom:1px solid var(--line)}

@@ -4,18 +4,21 @@ import { setTimeout } from 'node:timers/promises';
 import { AssistantClient } from '../../assistant-server/src/client.js';
 import { credentials, pairChallenge } from '../../identity/src/contracts.js';
 
+export interface EnrollmentDetails { code: string; url: string }
+
 export async function enrollWorkstation(options: {
   origin: string;
   name: string;
   sessionFile: string;
   openBrowser(url: string): Promise<void>;
-  report(code: string): void;
+  report(details: EnrollmentDetails): void;
 }): Promise<void> {
   const client = new AssistantClient(options.origin, {});
   const response = await client.send('/pair/start', { device: options.name });
   const { id, code, proof } = pairChallenge.parse(await response.json());
-  options.report(code);
-  await options.openBrowser(client.origin + '/connect?device=' + id);
+  const url = client.origin + '/connect?device=' + id;
+  options.report({ code, url });
+  await options.openBrowser(url);
   const expires = Date.now() + 5 * 60 * 1000;
   while (Date.now() < expires) {
     const result = await client.send('/pair/redeem', { id, proof });

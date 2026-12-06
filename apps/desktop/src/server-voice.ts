@@ -6,6 +6,7 @@ import { AssistantClient } from '../../../plugins/assistant-server/src/client.js
 import { openBrowser } from '../../../plugins/desktop/src/account.js';
 import { UbuntuVoiceApplet } from '../../../plugins/workstation/src/applet.js';
 import { enrollWorkstation } from '../../../plugins/workstation/src/enrollment.js';
+import { UbuntuEnrollmentPrompt } from '../../../plugins/workstation/src/enrollment-prompt.js';
 import { workstationVoicePlugin } from '../../../plugins/workstation/src/voice-plugin.js';
 
 async function main(): Promise<void> {
@@ -17,8 +18,16 @@ async function main(): Promise<void> {
       if (error.code !== 'ENOENT') throw error;
     });
     if (existing) throw new Error('Choose a new session file for pairing');
-    await enrollWorkstation({ origin: values.origin, name: values.name ?? ('Ubuntu · ' + hostname()).slice(0, 80),
-      sessionFile: values.session, openBrowser, report: (code) => console.log('Confirm device code ' + code + ' in your browser.') });
+    const prompt = new UbuntuEnrollmentPrompt();
+    try {
+      await enrollWorkstation({ origin: values.origin, name: values.name ?? ('Ubuntu · ' + hostname()).slice(0, 80),
+        sessionFile: values.session,
+        openBrowser: (url) => openBrowser(url).catch(() => console.error('Open the approval link manually.')),
+        report(details) {
+          console.log('Device code ' + details.code + '\nApproval link ' + details.url);
+          prompt.show(details);
+        } });
+    } finally { prompt.close(); }
     console.log('Ubuntu device connected. Start desktop voice with this session file.');
     return;
   }

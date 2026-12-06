@@ -102,6 +102,7 @@ try {
   await owner.js(`document.querySelector("#confirm input").value = ${JSON.stringify(challenge.code)};
     document.querySelector("#confirm button").click();`);
   await until(() => owner.js('document.querySelector("#device")?.textContent.includes("is approved")'), 'approval');
+  assert.equal(await owner.js('document.activeElement?.id === "open-assistant" && document.activeElement.classList.contains("primary-link")'), true);
   const grant = await command('pair/redeem', { id: challenge.id, proof: challenge.proof });
   assert.equal(grant.status, 201);
   const cookie = grant.headers.get('set-cookie').split(';')[0];
